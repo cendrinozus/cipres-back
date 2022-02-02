@@ -4,6 +4,7 @@ from flask_mail import Message
 from flask import current_app, jsonify, make_response, redirect,request
 from sqlalchemy import text
 import os
+import pdfplumber
 from werkzeug.utils import secure_filename
 from app.main.models.GenericSchema import GenericSchema
 from app.main.models.ged.compartiment import Compartiment
@@ -140,6 +141,34 @@ def SendMail(document_id,document_nom,nom_utilisateur,fromController):
 def GetFileNomOrExtension(filename,type):#type=0 ou 1, si 0 nom sinon extension
     return os.path.splitext(filename)[type]
 
+def extraire_mots_cles(params):
+    dossier = Parametre(code="P3").GetValeur()
+    id_document=params.get('id')
+    document=db.session.query(Document).filter_by(id=id_document).first()
+    fichier=dossier+document.url
+    id_page_a_extraire=params.get('numPageOcr')
+    text=""
+    with pdfplumber.open(fichier) as pdf:
+        #première page
+        page = pdf.pages[id_page_a_extraire-1]
+        text = page.extract_text()
+    response_object = {
+        'success': True,
+        'contenu':text
+    }
+    return response_object,200
+
+def reorganiser_compartiment(params):
+    id_compartiment=params.get('id')
+    compartiment=db.session.query(Compartiment).filter_by(id=id_compartiment).first()
+    compartiment.reorganiser()
+    compartiment_schema=GenericSchema(Compartiment).add_schema().Schema(many=False)
+    response_object = {
+        'success': True,
+        'data':compartiment_schema.dump(compartiment),
+        'total':len(compartiment)
+    }
+    return response_object,200
 
 
 

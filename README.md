@@ -19,3 +19,6 @@ Run tests by doing python tests.py
 
 "# cipres-back" 
 "# cipres-back" 
+
+OCR
+https://ocrmypdf.readthedocs.io/en/latest/installation.html#native-windows

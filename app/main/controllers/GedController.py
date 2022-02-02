@@ -17,6 +17,14 @@ def enregistrerDocument():
 def modifierDocument():
     return GedService.UpdateDocument(request)
 
+@routeged.route('/reorganiserCompartiments')
+def reorganiserCompartiments():
+    return GedService.reorganiser_compartiments(request.args)
+
+@routeged.route('/extraireMotsCles',methods=['POST','GET'])
+def extraireMotsCles():
+    return GedService.extraire_mots_cles(request.args)
+
 @routeged.route('/telechargerDocument')
 def telecharger():
     return GedService.Download(request.args)
