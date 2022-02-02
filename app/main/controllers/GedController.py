@@ -28,3 +28,7 @@ def getCompartimentsNonPleins():
 @routeged.route('/alerterUtilisateursDocument')
 def envoyerMail():
     return GedService.SendMail(request.args.get("id"),"","",True)
+
+@routeged.route('/getInfosConteneur')
+def InfosConteneur():
+    return GedService.getInfosConteneur(request.args)
