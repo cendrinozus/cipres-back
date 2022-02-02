@@ -1,0 +1,146 @@
+from datetime import datetime
+from app.main import  db
+from flask_mail import Message
+from flask import current_app, jsonify, make_response, redirect,request
+from sqlalchemy import text
+import os
+from werkzeug.utils import secure_filename
+from app.main.models.GenericSchema import GenericSchema
+from app.main.models.ged.compartiment import Compartiment
+from app.main.models.ged.document import Document
+from app.main.models.ged.type_document import TypeDocument
+from app.main.models.generic.parametre import Parametre
+from app.main.models.generic.utilisateur import Utilisateur
+
+def getCompartimentsMeuble(params):
+    id_meuble=params.get("id")
+    compartiments=db.session.query(Compartiment).from_statement(text("SELECT c.* FROM \
+        ged_compartiment c JOIN ged_etagere e ON c.etagere_id=e.id \
+        JOIN ged_meuble m ON e.meuble_id=m.id WHERE m.id=:idmeuble")).params(idmeuble=id_meuble).all()
+    CompartimentSchema=GenericSchema(Compartiment).add_schema().Schema(many=True)
+    return jsonify({"success":True,"data":CompartimentSchema.dump(compartiments)})
+
+
+
+def get_compartiments_non_pleins():
+    compartiments = db.session.query(Compartiment).filter(Compartiment.prochainePositionLibre <= Compartiment.capacite).all()
+    compartiment_schema=GenericSchema(Compartiment).add_schema().Schema(many=True)
+    response_object = {
+        'success': True,
+        'data':compartiment_schema.dump(compartiments),
+        'total':len(compartiments)
+    }
+    return response_object,200
+
+
+
+def saveDocument(params):
+    laDate=datetime.now()
+    UPLOAD_FOLDER = Parametre(code="P3").GetValeur()+laDate.strftime('%Y%m%d')
+    #recupération des information du front
+    utilisateur_id=params.args.get("utilisateurId")
+    if 'fichiers[]' not in params.files: # on verifie si l'url contient des fichier et on les recupere
+        return {"success":False}
+    fichiers  = params.files.getlist('fichiers[]')
+    conteneur_id=params.form.get("conteneur_id")
+    typeDocument_id=params.form.get("typeDocument_id")
+    dateDuDocument=params.form.get("dateDuDocument")
+    typeDocument=db.session.query(TypeDocument).filter_by(id=typeDocument_id).first()
+     
+    nomsUtilisateur=db.session.query(Utilisateur).filter_by(id=utilisateur_id).first().getNoms() #recuperation des informations de l'utilisateur
+    
+    if not os.path.isdir(UPLOAD_FOLDER):#création du repertoire de chargement des fichiers s'il n'existe pas
+        os.mkdir(UPLOAD_FOLDER,0o666)
+    i=0 
+   
+    for file in fichiers: # pour chaque fichier on crée un document, on udpload le fichier puis on enrégistre le document
+        if file:
+            try:
+                i+=1
+                curentdate=datetime.now()
+                nomFichier = secure_filename(file.filename)
+                document=Document(nom=GetFileNomOrExtension(nomFichier,0), numerise=True, typeDocument_id=typeDocument_id,\
+                conteneur_id=conteneur_id, utilisateur_id=utilisateur_id,dateDuDocument=dateDuDocument,dureeDeVie=typeDocument.dureeDeVie,\
+                reference=typeDocument.code+'-'+str(i))
+                document.repertoire=laDate.strftime('%Y%m%d')
+                document.url=curentdate.strftime('%Y%m%d/%H%M%S')+'U'+utilisateur_id+'-'+str(i)+GetFileNomOrExtension(nomFichier,1)
+                document.dateEnregistrement=curentdate.strftime('%d/%m/%Y %H:%M:%S')
+                document.trace='<b>Le '+curentdate.strftime('%d/%m/%Y à %H:%M:%S')+\
+                '<font color="red"> Document</font></b> enregistré par <font color="#256FBC">'+\
+                nomsUtilisateur+'</font>.<br/><br/>'
+                document.motsCles=document.nom
+                destination_fichier=os.path.join(UPLOAD_FOLDER, document.url.split('/')[1])
+                
+                file.save(destination_fichier) #copie du fichier vers la destination
+
+                db.session.add(document)
+                db.session.commit()
+                db.session.flush()
+                try:
+                    if(params.form.get("alerterUtilisateursDocument")):
+                        SendMail(document.id,document.nom,nomsUtilisateur,False) #false si SendMail n'est pas appelé du controleur
+                except Exception as e :
+                    print(e)
+                    return {"mail":False}
+
+            except Exception as e:
+                return {"success":False}
+
+    return {"success":True}
+
+
+def UpdateDocument(params):
+    document_id=params.args.get('utilisateurId')
+    item =db.session.query(Document).filter_by(id=params.form.get('id')).first()
+    for p in params.form:
+        valeur=params.form.get(p)
+        if(params.form.get(p)=='true'):
+            valeur=1
+        setattr(item,p,valeur)
+    db.session.merge(item)
+    db.session.commit()
+    return {'success': True}
+
+def Download(params):
+    url=Parametre(code="P3").GetValeur()+ params.get("nom")
+    print("*******************")
+    print(url)
+    nom_fichier=params.get("nom").split('/')
+    response = make_response(url)
+    response.headers['Content-Type'] = 'application/pdf'
+    response.headers['Content-Disposition'] = \
+            'inline; filename=%s.pdf' % nom_fichier
+    
+    '''if(GetFileNomOrExtension(url,1)==".pdf"):
+        return os.startfile(url)'''
+    return  response
+
+def SendMail(document_id,document_nom,nom_utilisateur,fromController):
+    mail=Parametre().SetMailInfos()#parametre smpt mail depuis la class Parametre
+    msg = Message("Information d'archivage")
+    utilisateurs=db.session.query(Utilisateur).from_statement(text("SELECT U.* FROM ged_document D \
+    JOIN ged_type_document T ON D.typeDocument_id=T.id JOIN generic_droit GD ON T.codeDroit=GD.code \
+    JOIN generic_profil_droits PD ON GD.id=PD.Droit_id JOIN generic_profil P ON PD.Profil_id=P.id \
+    JOIN generic_groupe GG ON GG.profil_id=P.id JOIN generic_groupe_utilisateurs GU ON GU.Groupe_id=GG.id \
+    JOIN generic_utilisateur U ON U.id=GU.Utilisateur_id WHERE D.id=:doc_id")).params(doc_id=document_id).all()
+    if utilisateurs:
+        for user in utilisateurs:
+            if(user.email):
+                msg.add_recipient(user.email)
+
+    if(fromController):
+        le_document=db.session.query(Document).filter_by(id=document_id).first()
+        document_nom=le_document.nom
+        nom_utilisateur=le_document.utilisateur.getNoms()
+    #msg.html = f"<b>Le document '{document_nom}' est chargé par '{nom_utilisateur}' et est prêt pour consultation</b>"
+    msg.html = f"<b>Le document '{document_nom}' est chargé par '{nom_utilisateur}' et est prêt pour consultation</b>"
+    mail.send(msg)
+    return {"success":True}
+
+def GetFileNomOrExtension(filename,type):#type=0 ou 1, si 0 nom sinon extension
+    return os.path.splitext(filename)[type]
+
+
+
+
+

@@ -2,7 +2,7 @@
 Ligne de commande\ (WINDOWS)
 Nota: pip et virtualenv doivent être installés.
 
-Créer  virtualenv: python3 -m venv env\
+Créer  virtualenv: python3 -m venv venv\
 Activer le virtualenv en allant à la racine du projet puis taper la commande : venv\Scripts\activate
 Installer  les packages: pip install -r requirements.txt\
 Les paramètres et variables d'environnement sont dans les fichier config.py et .flaskenv\
