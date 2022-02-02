@@ -146,12 +146,16 @@ def extraire_mots_cles(params):
     id_document=params.get('id')
     document=db.session.query(Document).filter_by(id=id_document).first()
     fichier=dossier+document.url
-    id_page_a_extraire=params.get('numPageOcr')
-    text=""
-    with pdfplumber.open(fichier) as pdf:
+    id_page_a_extraire=int(params.get('numPageOcr'))
+    text="ss"
+    os.system(f'ocrmypdf {fichier} sortie.pdf')
+    with pdfplumber.open('sortie.pdf') as pdf:
         #première page
         page = pdf.pages[id_page_a_extraire-1]
         text = page.extract_text()
+        print("*****************************************")
+        print(text)
+        print("*****************************************")
     response_object = {
         'success': True,
         'contenu':text
