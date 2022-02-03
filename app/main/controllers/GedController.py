@@ -11,7 +11,7 @@ def CompartimentsMeuble():
 
 @routeged.route('/enregistrerDocuments',methods=['POST','GET'])
 def enregistrerDocument():
-    return GedService.saveDocument(request)
+    return GedService.save_document(request)
 
 @routeged.route('/modifierDocument',methods=['POST','GET'])
 def modifierDocument():

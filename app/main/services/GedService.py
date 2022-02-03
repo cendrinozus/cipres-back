@@ -35,9 +35,9 @@ def get_compartiments_non_pleins():
 
 
 
-def saveDocument(params):
+def save_document(params):
     laDate=datetime.now()
-    UPLOAD_FOLDER = Parametre(code="P3").GetValeur()+laDate.strftime('%Y%m%d')
+    UPLOAD_FOLDER = Parametre(code="P3").get_valeur()+laDate.strftime('%Y%m%d')
     #recupération des information du front
     utilisateur_id=params.args.get("utilisateurId")
     if 'fichiers[]' not in params.files: # on verifie si l'url contient des fichier et on les recupere
@@ -60,11 +60,11 @@ def saveDocument(params):
                 i+=1
                 curentdate=datetime.now()
                 nomFichier = secure_filename(file.filename)
-                document=Document(nom=GetFileNomOrExtension(nomFichier,0), numerise=True, typeDocument_id=typeDocument_id,\
+                document=Document(nom=get_fichier_nom_ou_extension(nomFichier,0), numerise=True, typeDocument_id=typeDocument_id,\
                 conteneur_id=conteneur_id, utilisateur_id=utilisateur_id,dateDuDocument=dateDuDocument,dureeDeVie=typeDocument.dureeDeVie,\
                 reference=typeDocument.code+'-'+str(i))
                 document.repertoire=laDate.strftime('%Y%m%d')
-                document.url=curentdate.strftime('%Y%m%d/%H%M%S')+'U'+utilisateur_id+'-'+str(i)+GetFileNomOrExtension(nomFichier,1)
+                document.url=curentdate.strftime('%Y%m%d/%H%M%S')+'U'+utilisateur_id+'-'+str(i)+get_fichier_nom_ou_extension(nomFichier,1)
                 document.dateEnregistrement=curentdate.strftime('%d/%m/%Y %H:%M:%S')
                 document.trace='<b>Le '+curentdate.strftime('%d/%m/%Y à %H:%M:%S')+\
                 '<font color="red"> Document</font></b> enregistré par <font color="#256FBC">'+\
@@ -103,7 +103,7 @@ def UpdateDocument(params):
     return {'success': True}
 
 def Download(params):
-    url=Parametre(code="P3").GetValeur()+ params.get("nom")
+    url=Parametre(code="P3").get_valeur()+ params.get("nom")
     print("*******************")
     print(url)
     nom_fichier=params.get("nom").split('/')
@@ -112,7 +112,7 @@ def Download(params):
     response.headers['Content-Disposition'] = \
             'inline; filename=%s.pdf' % nom_fichier
     
-    '''if(GetFileNomOrExtension(url,1)==".pdf"):
+    '''if(get_fichier_nom_ou_extension(url,1)==".pdf"):
         return os.startfile(url)'''
     return  response
 
@@ -138,11 +138,11 @@ def SendMail(document_id,document_nom,nom_utilisateur,fromController):
     mail.send(msg)
     return {"success":True}
 
-def GetFileNomOrExtension(filename,type):#type=0 ou 1, si 0 nom sinon extension
+def get_fichier_nom_ou_extension(filename,type):#type=0 ou 1, si 0 nom sinon extension
     return os.path.splitext(filename)[type]
 
 def extraire_mots_cles(params):
-    dossier = Parametre(code="P3").GetValeur()
+    dossier = Parametre(code="P3").get_valeur()
     id_document=params.get('id')
     document=db.session.query(Document).filter_by(id=id_document).first()
     fichier=dossier+document.url
@@ -152,7 +152,6 @@ def extraire_mots_cles(params):
     with pdfplumber.open('sortie.pdf') as pdf:
         #première page
         page = pdf.pages[id_page_a_extraire-1]
-        text = page.extract_text()
         print("*****************************************")
         print(text)
         print("*****************************************")
