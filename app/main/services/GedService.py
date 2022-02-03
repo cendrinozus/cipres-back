@@ -1,7 +1,8 @@
 from datetime import datetime
 from app.main import  db
+from app.main.models.ged.conteneur import Conteneur
 from flask_mail import Message
-from flask import current_app, jsonify, make_response, redirect,request
+from flask import current_app, jsonify, make_response, redirect,request, send_from_directory
 from sqlalchemy import text
 import os
 import pdfplumber
@@ -12,6 +13,51 @@ from app.main.models.ged.document import Document
 from app.main.models.ged.type_document import TypeDocument
 from app.main.models.generic.parametre import Parametre
 from app.main.models.generic.utilisateur import Utilisateur
+
+
+
+def getInfosConteneur(params):
+    conteneur_id =params.get('id')
+    codeCompartiment="NEANT"
+    codeEtagere="NEANT"
+    codeMeuble="NEANT"
+    codeSalleNom="NEANT"
+    positionDansCompartiment="0"
+
+    leConteneur=db.session.query(Conteneur).filter_by(id=conteneur_id).first()
+    reponse={}
+    reponse["conteneurId"]=leConteneur.id
+    reponse["typeConteneur"]=leConteneur.type
+    reponse["conteneur"]='<center><b><font color="#256FBC"; font size="10px";> '\
+    +leConteneur.type+ ' ' + leConteneur.code
+
+    if(leConteneur.positionDansCompartiment):
+        positionDansCompartiment=str(leConteneur.positionDansCompartiment)
+    leCompartiment=leConteneur.compartiment
+    if(leCompartiment):
+        codeCompartiment=leCompartiment.code
+        lEtagere=leCompartiment.etagere
+        if (lEtagere):
+            codeEtagere=lEtagere.code
+            leMeuble=lEtagere.meuble
+            if(leMeuble):
+                codeMeuble=leMeuble.code
+                laSalle=leMeuble.salle
+                if(laSalle):
+                    codeSalleNom=laSalle.code+'-'+laSalle.nom
+
+
+    reponse["compartiment"]='<pre><b><font color="#256FBC";> COMPARTIMENT : </font><font color="red";>'\
+        +codeCompartiment+'</font></b></pre>'
+    reponse["position"]='<pre><b><font color="#256FBC";> POSITION : </font><font color="red";>'\
+        +positionDansCompartiment+'</font></b></pre>'
+    reponse["etagere"]='<pre><b><font color="#256FBC";> PALETTE : </font><font color="red";>'+\
+        codeEtagere+'</font></b></pre>'
+    reponse["meuble"]= '<pre><b><font color="#256FBC";> MEUBLE : </font><font color="red";>'+codeMeuble+'</font></b></pre>'
+    reponse["salle"]= '<pre><b><font color="#256FBC";> SALLE : </font><font color="red";>'+codeSalleNom+'</font></b></pre>'
+
+    return jsonify(reponse)
+
 
 def getCompartimentsMeuble(params):
     id_meuble=params.get("id")
@@ -115,6 +161,8 @@ def Download(params):
     '''if(get_fichier_nom_ou_extension(url,1)==".pdf"):
         return os.startfile(url)'''
     return  response
+    return send_from_directory(Parametre(code="P3").GetValeur()+'/'+nom_fichier[0],\
+         nom_fichier[1], as_attachment=False) 
 
 def SendMail(document_id,document_nom,nom_utilisateur,fromController):
     mail=Parametre().SetMailInfos()#parametre smpt mail depuis la class Parametre
