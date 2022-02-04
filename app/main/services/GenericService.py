@@ -17,20 +17,30 @@ from app.main.models.generic.parametre import Parametre
 from app.main.models.generic.utilisateur import Utilisateur
 from app.main.models.generic.menu import Menu
 from app.main.models.generic.droit import Droit
+from app.main.models.generic.formulaire import Formulaire
+from app.main.models.generic.sauvegarde import Sauvegarde
+from app.main.models.generic.grille import Grille
+from app.main.models.generic.liste_noire_jeton import ListeNoireJeton
 from app.main.models.generic.profil import Profil
+from app.main.models.generic.aide_faq import AideFaq
+from app.main.models.generic.aide_document import AideDocument
+from app.main.models.generic.trace import Trace
 from app.main.models.generic.groupe import Groupe
-from app.main.models.ged.salle import Salle
 
 
 
 def save_new(params):
+    
     classe_name=params.get('classe')
+    
     print("*******************")
     print(params)
     print("*******************")
+   
 
     response_object = {'success': True}
     classe=str_to_class(classe_name)
+    print(classe)
     classe_schema=GenericSchema(classe).add_schema().Schema(many=False)
     item =db.session.query(classe).filter_by(id=params.get('id')).first()
     new_instance = classe()
@@ -39,8 +49,6 @@ def save_new(params):
         if(params.get(p)=='true'):
             valeur=1
         setattr(new_instance,p,valeur)
-    save_changes(new_instance)
-
     if (item):
         response_object = {'success': True}
     else:

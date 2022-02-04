@@ -11,6 +11,9 @@ from app.main.models.GenericSchema import GenericSchema
 from app.main.models.ged.compartiment import Compartiment
 from app.main.models.ged.document import Document
 from app.main.models.ged.type_document import TypeDocument
+from app.main.models.ged.etagere import Etagere
+from app.main.models.ged.meuble import Meuble   
+from app.main.models.ged.salle import Salle   
 from app.main.models.generic.parametre import Parametre
 from app.main.models.generic.utilisateur import Utilisateur
 
