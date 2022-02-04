@@ -29,6 +29,7 @@ from app.main.models.generic.groupe import Groupe
 
 
 
+
 def save_new(params):
     
     classe_name=params.get('classe')
@@ -49,6 +50,7 @@ def save_new(params):
         if(params.get(p)=='true'):
             valeur=1
         setattr(new_instance,p,valeur)
+    save_changes(new_instance)
     if (item):
         response_object = {'success': True}
     else:
@@ -366,6 +368,14 @@ def ajouter_elements(params):
 def retirer_elements(params):
     return ajouter_ou_retirer_elements(params,action='delete')
 
+def backup_database():
+    try:
+        print('########################################################"1')
+        os.system(f'python manage.py alchemydumps create')
+        print('########################################################"2')
+    except Exception as e:
+        print('########################################################"except')
+        print(e)
 
 
 def save_changes(data):
