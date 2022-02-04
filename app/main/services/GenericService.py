@@ -25,20 +25,16 @@ from app.main.models.ged.salle import Salle
 
 def save_new(params):
     classe_name=params.get('classe')
-    print("*******************")
-    print(params)
-
     response_object = {'success': True}
     classe=str_to_class(classe_name)
     classe_schema=GenericSchema(classe).add_schema().Schema(many=False)
-    item =db.session.query(classe).filter_by(id=params.get('id')).first()
     new_instance = classe()
-    for p in params:
-        valeur=params.get(p)
-        if(params.get(p)=='true'):
-            valeur=1
-        setattr(new_instance,p,valeur)
-    save_changes(new_instance)
+    item =db.session.query(classe).filter_by(id=params.get('id')).first()
+    
+    if(item):
+        save_changes(Set_Instance_Attribut(params,item))
+    else:
+        save_changes(Set_Instance_Attribut(params,new_instance))
 
     if (item):
         response_object = {'success': True}
@@ -48,7 +44,14 @@ def save_new(params):
         'message': 'Enregistrement effectué avec succès.'}
         
     return response_object,200
-    
+
+def Set_Instance_Attribut(params,instance):
+    for p in params:
+        valeur=params.get(p)
+        if(params.get(p)=='true'):
+            valeur=1
+        setattr(instance,p,valeur)
+    return instance
 
 def NomDeLaTable(param):
     tableSplite=param.split('.')
@@ -139,7 +142,7 @@ def retrieve_modules(userid):
                         .filter(Menu.codeDroit.in_(list(droits))).all()
         menu_schema=GenericSchema(Menu).add_schema().Schema(many=True)
         
-        result = []
+        result = [{}]
         for module in menu_schema.dump(menus):
             module['expanded']=True
             cond="{}%".format(module['codeDroit']+'\_')
@@ -277,6 +280,8 @@ def remove_file_from_directory(classe_name,classe,item_to_delete):
         except Exception as e:
             return False
     else:
+        print("**************")
+        print(item_to_delete)
         db.session.query(classe).filter_by(id = item_to_delete ).delete()
     return True
 

@@ -75,5 +75,5 @@ class Utilisateur(Base):
         return "<User '{}'>".format(self.login)
 
     def getNoms(self):
-        return f'{self.nom} {self.prenoms}'
+        return f'{self.civilite} {self.nom} {self.prenoms}'
 

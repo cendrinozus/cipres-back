@@ -148,13 +148,19 @@ def UpdateDocument(params):
     db.session.commit()
     return {'success': True}
 
-def Download(params):
-    url=Parametre(code="P3").GetValeur()+ params.get("nom")
-    print("*******************")
-    print(url)
+'''def Download(params):
     nom_fichier=params.get("nom").split('/')
     return send_from_directory(Parametre(code="P3").GetValeur()+'/'+nom_fichier[0],\
-         nom_fichier[1], as_attachment=False) 
+         nom_fichier[1], as_attachment=False)'''
+
+def Download(params):
+    url=Parametre(code="P3").GetValeur()+params.get("nom")
+    nom_fichier=params.get("nom").split('/')
+    if(GetFileNomOrExtension(url,1)==".pdf"):
+        return send_from_directory(Parametre(code="P3").GetValeur()+'/'+nom_fichier[0],\
+         nom_fichier[1], as_attachment=False)
+    
+    return os.startfile(url) 
 
 def SendMail(document_id,document_nom,nom_utilisateur,fromController):
     mail=Parametre().SetMailInfos()#parametre smpt mail depuis la class Parametre

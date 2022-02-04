@@ -21,7 +21,7 @@ def modifierDocument():
 def reorganiserCompartiments():
     return GedService.reorganiser_compartiments(request.args)
 
-@routeged.route('/extraireMotsCles',methods=['POST','GET'])
+@routeged.route('/extraireMotsClesDocument',methods=['POST','GET'])
 def extraireMotsCles():
     return GedService.extraire_mots_cles(request.args)
 
