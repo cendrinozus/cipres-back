@@ -27,6 +27,7 @@ def save_new(params):
     classe_name=params.get('classe')
     print("*******************")
     print(params)
+    print("*******************")
 
     response_object = {'success': True}
     classe=str_to_class(classe_name)
@@ -135,19 +136,23 @@ def retrieve_modules(userid):
     if user :
         droits=user.droits('C')
         #on recupère les code_droit de l'utilisateur puis on récupere les menu correspondant à ce code dans la table menu
-        menus=db.session.query( Menu.codeDroit,Menu.text_).filter(Menu.xtypeEcran== None)\
-                        .filter(Menu.codeDroit.in_(list(droits))).all()
+        menus=db.session.query( Menu.codeDroit,Menu.text_,Menu.ordre).filter(Menu.xtypeEcran== None).distinct()\
+                        .filter(Menu.codeDroit.in_(list(droits))).order_by(Menu.ordre.asc()).all()
         menu_schema=GenericSchema(Menu).add_schema().Schema(many=True)
-        
         result = []
         for module in menu_schema.dump(menus):
             module['expanded']=True
             cond="{}%".format(module['codeDroit']+'\_')
             m=db.session.query(Menu)\
                 .filter(Menu.codeDroit.like(cond))\
-                .filter(Menu.codeDroit.in_(list(droits))).all()
+                .filter(Menu.codeDroit.in_(list(droits)))\
+                .order_by(Menu.ordre.asc())\
+                .all()
             t=[]
             for item in m:
+                print('mmmmmmmmmmmm')
+                print(item.ordre+' '+item.text_)
+                print('mmmmmmmmmmmmmmmmm')
                 if item.leaf==1: 
                     item.leaf=True 
                 else:
@@ -356,7 +361,11 @@ def retirer_elements(params):
 
 
 def save_changes(data):
+    print('***********************ooooooooooooooooooooooo1')
     db.session.merge(data)
+    print('***********************ooooooooooooooooooooooo2')
+    print(data)
+    print('***********************ooooooooooooooooooooooo3')
     db.session.commit()
 
 
