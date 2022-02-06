@@ -1,4 +1,4 @@
-from ... import Base
+from ... import Base,db
 from flask import current_app
 from flask_mail import Mail
 
