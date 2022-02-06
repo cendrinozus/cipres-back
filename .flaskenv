@@ -7,5 +7,3 @@ DB_PASSWORD=
 DB_HOST=localhost
 DATABASE_NAME=gedcipres
 DB_PORT=3307
-
-

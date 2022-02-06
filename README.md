@@ -21,4 +21,9 @@ pip freeze > requirements.txt
 "# cipres-back" 
 
 OCR
-https://ocrmypdf.readthedocs.io/en/latest/installation.html#native-windows
+https://ocrmypdf.readthedocs.io/en/latest/installation.html#native-windows 
+
+GIT
+git add .
+git commit
+git push
