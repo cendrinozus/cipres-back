@@ -17,16 +17,26 @@ from app.main.models.generic.parametre import Parametre
 from app.main.models.generic.utilisateur import Utilisateur
 from app.main.models.generic.menu import Menu
 from app.main.models.generic.droit import Droit
+from app.main.models.generic.formulaire import Formulaire
+from app.main.models.generic.sauvegarde import Sauvegarde
+from app.main.models.generic.grille import Grille
+from app.main.models.generic.liste_noire_jeton import ListeNoireJeton
 from app.main.models.generic.profil import Profil
+from app.main.models.generic.aide_faq import AideFaq
+from app.main.models.generic.aide_document import AideDocument
+from app.main.models.generic.trace import Trace
 from app.main.models.generic.groupe import Groupe
-from app.main.models.ged.salle import Salle
+from app.main.models.generic.aide_faq import AideFaq
 
 
 
 def save_new(params):
+    
     classe_name=params.get('classe')
+    print(params)
     response_object = {'success': True}
     classe=str_to_class(classe_name)
+    print(classe)
     classe_schema=GenericSchema(classe).add_schema().Schema(many=False)
     new_instance = classe()
     item =db.session.query(classe).filter_by(id=params.get('id')).first()
@@ -138,19 +148,21 @@ def retrieve_modules(userid):
     if user :
         droits=user.droits('C')
         #on recupère les code_droit de l'utilisateur puis on récupere les menu correspondant à ce code dans la table menu
-        menus=db.session.query( Menu.codeDroit,Menu.text_).filter(Menu.xtypeEcran== None)\
-                        .filter(Menu.codeDroit.in_(list(droits))).all()
+        menus=db.session.query( Menu.codeDroit,Menu.text_,Menu.ordre).filter(Menu.xtypeEcran== None).distinct()\
+                        .filter(Menu.codeDroit.in_(list(droits))).order_by(Menu.ordre.asc()).all()
         menu_schema=GenericSchema(Menu).add_schema().Schema(many=True)
-        
-        result = [{}]
+        result = [{text:'GedCipres'}]
         for module in menu_schema.dump(menus):
             module['expanded']=True
             cond="{}%".format(module['codeDroit']+'\_')
             m=db.session.query(Menu)\
                 .filter(Menu.codeDroit.like(cond))\
-                .filter(Menu.codeDroit.in_(list(droits))).all()
+                .filter(Menu.codeDroit.in_(list(droits)))\
+                .order_by(Menu.ordre.asc())\
+                .all()
             t=[]
             for item in m:
+                print(item.ordre+' '+item.text_)
                 if item.leaf==1: 
                     item.leaf=True 
                 else:
@@ -280,8 +292,6 @@ def remove_file_from_directory(classe_name,classe,item_to_delete):
         except Exception as e:
             return False
     else:
-        print("**************")
-        print(item_to_delete)
         db.session.query(classe).filter_by(id = item_to_delete ).delete()
     return True
 

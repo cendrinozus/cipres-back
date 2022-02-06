@@ -11,7 +11,7 @@ class Parametre(Base):
     def __repr__(self):
         return "<Parametre '{}'>".format(self.titre)
     
-    def GetValeur(self):
+    def get_valeur(self):
         return db.session.query(Parametre).filter_by(code=self.code).first().valeur
 
     def SetMailInfos(self):
