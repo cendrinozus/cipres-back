@@ -1,6 +1,6 @@
 from app.main.models.GenericSchema import GenericSchema
 from app.main.models.generic.droit import Droit
-from ... import db,Base
+from ... import Base,db
 import datetime
 import jwt
 from app.main.models.generic.liste_noire_jeton import ListeNoireJeton

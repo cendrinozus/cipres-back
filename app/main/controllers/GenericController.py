@@ -76,3 +76,8 @@ def getElement():
 @routeg.route('/getTotal')
 def getTotal():
     return GenericService.get_total_count(request.args)
+
+@routeg.route('/sauvegarderBaseDeDonnees',methods=['POST','GET'])
+def sauvegarderBaseDeDonnees():
+    return GenericService.sauvegarder_base_de_donnees(request.args)
+
