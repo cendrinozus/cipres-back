@@ -1,4 +1,4 @@
-from ... import Base,ma 
+from ... import Base,ma
 
 #from app.main.model.generic.profil import profil.generic_profil_droits
 class Droit(Base):

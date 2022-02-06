@@ -107,15 +107,15 @@ def save_document(params):
         if file:
             try:
                 i+=1
-                curentdate=datetime.now()
+                currentdate=datetime.now()
                 nomFichier = secure_filename(file.filename)
                 document=Document(nom=get_fichier_nom_ou_extension(nomFichier,0), numerise=True, typeDocument_id=typeDocument_id,\
                 conteneur_id=conteneur_id, utilisateur_id=utilisateur_id,dateDuDocument=dateDuDocument,dureeDeVie=typeDocument.dureeDeVie,\
                 reference=typeDocument.code+'-'+str(i))
                 document.repertoire=laDate.strftime('%Y%m%d')
-                document.url=curentdate.strftime('%Y%m%d/%H%M%S')+'U'+utilisateur_id+'-'+str(i)+get_fichier_nom_ou_extension(nomFichier,1)
-                document.dateEnregistrement=curentdate.strftime('%d/%m/%Y %H:%M:%S')
-                document.trace='<b>Le '+curentdate.strftime('%d/%m/%Y à %H:%M:%S')+\
+                document.url=currentdate.strftime('%Y%m%d/%H%M%S')+'U'+utilisateur_id+'-'+str(i)+get_fichier_nom_ou_extension(nomFichier,1)
+                document.dateEnregistrement=currentdate.strftime('%d/%m/%Y %H:%M:%S')
+                document.trace='<b>Le '+currentdate.strftime('%d/%m/%Y à %H:%M:%S')+\
                 '<font color="red"> Document</font></b> enregistré par <font color="#256FBC">'+\
                 nomsUtilisateur+'</font>.<br/><br/>'
                 document.motsCles=document.nom

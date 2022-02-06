@@ -9,6 +9,8 @@ from pymysql import NULL
 from sqlalchemy import and_, null
 from sqlalchemy import func
 from sqlalchemy import text
+from datetime import datetime
+
 
 from app.main import db,Base
 from app.main import black_listed_params
@@ -27,6 +29,9 @@ from app.main.models.generic.aide_document import AideDocument
 from app.main.models.generic.trace import Trace
 from app.main.models.generic.groupe import Groupe
 from app.main.models.generic.aide_faq import AideFaq
+from app.main.models.generic.parametre import Parametre
+from ..config import Config
+
 
 
 
@@ -46,13 +51,19 @@ def save_new(params):
     else:
         save_changes(Set_Instance_Attribut(params,new_instance))
 
+    for p in params:
+        valeur=params.get(p)
+        if(params.get(p)=='true'):
+            valeur=1
+        setattr(new_instance,p,valeur)
+    save_changes(new_instance)
     if (item):
         response_object = {'success': True}
     else:
         response_object = {'success': True,
         'data':classe_schema.dump(new_instance),
         'message': 'Enregistrement effectué avec succès.'}
-        
+    sauvegarder_base_de_donnees('g')
     return response_object,200
 
 def Set_Instance_Attribut(params,instance):
@@ -368,6 +379,28 @@ def ajouter_elements(params):
 def retirer_elements(params):
     return ajouter_ou_retirer_elements(params,action='delete')
 
+def sauvegarder_base_de_donnees(params):
+    
+    now=datetime.now()
+    backup_dir = Parametre(code="P1").get_valeur()+now.strftime('%Y/%m')
+    dump_filename=now.strftime('%d-%m-%Y')+'-'+Config.DATABASE_NAME
+    date_sauvegarde=now.strftime('%d/%m/%Y %H:%M:%S')
+    if not os.path.isdir(backup_dir):#création du repertoire de chargement des fichiers s'il n'existe pas
+        os.makedirs(backup_dir,0o666)
+    try:
+        os.popen("mysqldump -h %s -P %s -u %s -p%s --routines --triggers %s > %s.sql" % (Config.DB_HOST,Config.DB_PORT,Config.DB_USERNAME,Config.DB_PASSWORD,Config.DATABASE_NAME,backup_dir+'/'+dump_filename))
+        sauvegarde=Sauvegarde(chemin=backup_dir,nomFichier=dump_filename,dateSauvegarde=date_sauvegarde)
+        save_changes(sauvegarde)
+        response_object = {
+            'success': True
+        }
+    except Exception as e:
+        print(e)
+        response_object = {
+            'success': False,
+            'msg':str(e)
+        }
+    return response_object,200
 
 
 def save_changes(data):

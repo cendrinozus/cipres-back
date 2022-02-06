@@ -10,9 +10,6 @@ routeg = Blueprint(name='api',import_name=__name__,url_prefix='/gedcipres/generi
 
 @routeg.route('/ajouter', methods=['POST','GET'])
 def ajouter():
-    print("**************")
-    print(request.form)
-    print("**************")
     return GenericService.save_new(request.form)
 
 @routeg.route('/modifier', methods=['POST','GET'])
@@ -76,3 +73,8 @@ def getElement():
 @routeg.route('/getTotal')
 def getTotal():
     return GenericService.get_total_count(request.args)
+
+@routeg.route('/sauvegarderBaseDeDonnees',methods=['POST','GET'])
+def sauvegarderBaseDeDonnees():
+    return GenericService.sauvegarder_base_de_donnees(request.args)
+

@@ -18,7 +18,6 @@ db = SQLAlchemy()
 ma = Marshmallow()
 Base=automap_base()
 
-
 flask_bcrypt = Bcrypt()
 
 black_listed_params=["package","classe","userId","lastRecords","start","limit","ids","callback","page","_dc","controller","format","action","node","debut","vue"]

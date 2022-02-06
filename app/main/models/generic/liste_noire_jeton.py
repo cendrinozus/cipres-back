@@ -1,16 +1,13 @@
-from ... import db
+from ... import Base
 import datetime
 
 
-class ListeNoireJeton(db.Model):
+class ListeNoireJeton(Base):
     """
     Modèle pour le stockage des tokens JWT
     """
     __tablename__ = 'generic_liste_noire_jeton'
 
-    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    token = db.Column(db.String(500), unique=True, nullable=False)
-    blacklisted_on = db.Column(db.DateTime, nullable=False)
 
     def __init__(self, token):
         self.token = token
