@@ -158,6 +158,7 @@ def retrieve_modules(userid):
                         .filter(Menu.codeDroit.in_(list(droits))).order_by(Menu.ordre.asc()).all()
         menu_schema=GenericSchema(Menu).add_schema().Schema(many=True)
         result = []
+        result.append({"text":"GedCipres"})
         for module in menu_schema.dump(menus):
             module['expanded']=True
             cond="{}%".format(module['codeDroit']+'\_')
@@ -168,6 +169,7 @@ def retrieve_modules(userid):
                 .all()
             t=[]
             for item in m:
+            
                 print('mmmmmmmmmmmm')
                 print(item.ordre+' '+item.text_)
                 print('mmmmmmmmmmmmmmmmm')
