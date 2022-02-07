@@ -2,17 +2,11 @@ import os
 import unittest
 from flask_cors import CORS
 
-
 from app.main import  create_app, db,Base
-
 
 app = create_app('default')
 
 CORS(app)
-
-
-
-
 
 from app.main.controllers.GenericController import routeg
 from app.main.controllers.AuthentificationController import routeauth
