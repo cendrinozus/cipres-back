@@ -65,7 +65,6 @@ def save_new(params):
         response_object = {'success': True,
         'data':classe_schema.dump(new_instance),
         'message': 'Enregistrement effectué avec succès.'}
-    sauvegarder_base_de_donnees('g')
     return response_object,200
     
 
@@ -158,7 +157,7 @@ def retrieve_modules(userid):
                         .filter(Menu.codeDroit.in_(list(droits))).order_by(Menu.ordre.asc()).all()
         menu_schema=GenericSchema(Menu).add_schema().Schema(many=True)
         result = []
-        result.append({"text":"GedCipres"})
+        result.append({"text_":"GedCipres"})
         for module in menu_schema.dump(menus):
             module['expanded']=True
             cond="{}%".format(module['codeDroit']+'\_')
@@ -382,7 +381,7 @@ def sauvegarder_base_de_donnees(params):
     
     now=datetime.now()
     backup_dir = Parametre(code="P1").get_valeur()+now.strftime('%Y/%m')
-    dump_filename=now.strftime('%d-%m-%Y')+'-'+Config.DATABASE_NAME
+    dump_filename=now.strftime('%Y-%m-%d-%I')+'-'+Config.DATABASE_NAME
     date_sauvegarde=now.strftime('%d/%m/%Y %H:%M:%S')
     if not os.path.isdir(backup_dir):#création du repertoire de chargement des fichiers s'il n'existe pas
         os.makedirs(backup_dir,0o666)
