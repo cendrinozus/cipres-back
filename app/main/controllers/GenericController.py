@@ -10,7 +10,7 @@ routeg = Blueprint(name='api',import_name=__name__,url_prefix='/gedcipres/generi
 
 @routeg.route('/ajouter', methods=['POST','GET'])
 def ajouter():
-    print("**************")
+    print("**************111111111111111")
     print(request.form)
     print("**************")
     return GenericService.save_new(request.form)

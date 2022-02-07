@@ -57,6 +57,8 @@ def save_new(params):
         valeur=params.get(p)
         if(params.get(p)=='true'):
             valeur=1
+        elif (params.get(p)=='false'):
+            valeur=0
         setattr(new_instance,p,valeur)
     save_changes(new_instance)
     if (item):
