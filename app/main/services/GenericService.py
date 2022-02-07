@@ -39,7 +39,6 @@ def save_new(params):
     
     classe_name=params.get('classe')
     print(params)
-    response_object = {'success': True}
     classe=str_to_class(classe_name)
     print(classe)
     classe_schema=GenericSchema(classe).add_schema().Schema(many=False)
@@ -47,11 +46,9 @@ def save_new(params):
     item =db.session.query(classe).filter_by(id=params.get('id')).first()
     
     if(item):
-        save_changes(Set_Instance_Attribut(params,item))
+        save_changes(set_instance_attribut(params,item))
     else:
-        save_changes(Set_Instance_Attribut(params,new_instance))
-
-    save_changes(new_instance)
+        save_changes(set_instance_attribut(params,new_instance))
     if (item):
         response_object = {'success': True}
     else:
@@ -60,12 +57,12 @@ def save_new(params):
         'message': 'Enregistrement effectué avec succès.'}
     return response_object,200
 
-def Set_Instance_Attribut(params,instance):
+def set_instance_attribut(params,instance):
     for p in params:
         valeur=params.get(p)
         if(params.get(p)=='true'):
             valeur=1
-        elif (params.get(p)=='false'):
+        elif(params.get(p)=='false'):
             valeur=0
         setattr(instance,p,valeur)
     return instance
