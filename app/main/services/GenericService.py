@@ -378,14 +378,23 @@ def retirer_elements(params):
     return ajouter_ou_retirer_elements(params,action='delete')
 
 def sauvegarder_base_de_donnees(params):
-    
+    i=1
     now=datetime.now()
     backup_dir = Parametre(code="P1").get_valeur()+now.strftime('%Y/%m')
-    dump_filename=now.strftime('%Y-%m-%d-%I')+'-'+Config.DATABASE_NAME
     date_sauvegarde=now.strftime('%d/%m/%Y %H:%M:%S')
     if not os.path.isdir(backup_dir):#création du repertoire de chargement des fichiers s'il n'existe pas
         os.makedirs(backup_dir,0o666)
     try:
+        files = os.listdir(backup_dir)
+        l=[]
+        for f in files:
+            l.append(int(f.split('-')[-2]))
+        l.sort()
+
+        if len(l)>0:
+            print(l)
+            i=l[-1]+1
+        dump_filename=now.strftime('%Y-%m-%d-'+str(i))+'-'+Config.DATABASE_NAME
         os.popen("mysqldump -h %s -P %s -u %s -p%s --routines --triggers %s > %s.sql" % (Config.DB_HOST,Config.DB_PORT,Config.DB_USERNAME,Config.DB_PASSWORD,Config.DATABASE_NAME,backup_dir+'/'+dump_filename))
         sauvegarde=Sauvegarde(chemin=backup_dir,nomFichier=dump_filename,dateSauvegarde=date_sauvegarde)
         save_changes(sauvegarde)
