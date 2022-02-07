@@ -51,13 +51,6 @@ def save_new(params):
     else:
         save_changes(Set_Instance_Attribut(params,new_instance))
 
-    for p in params:
-        valeur=params.get(p)
-        if(params.get(p)=='true'):
-            valeur=1
-        elif (params.get(p)=='false'):
-            valeur=0
-        setattr(new_instance,p,valeur)
     save_changes(new_instance)
     if (item):
         response_object = {'success': True}
@@ -72,6 +65,8 @@ def Set_Instance_Attribut(params,instance):
         valeur=params.get(p)
         if(params.get(p)=='true'):
             valeur=1
+        elif (params.get(p)=='false'):
+            valeur=0
         setattr(instance,p,valeur)
     return instance
 
@@ -163,7 +158,7 @@ def retrieve_modules(userid):
         menus=db.session.query( Menu.codeDroit,Menu.text_,Menu.ordre).filter(Menu.xtypeEcran== None).distinct()\
                         .filter(Menu.codeDroit.in_(list(droits))).order_by(Menu.ordre.asc()).all()
         menu_schema=GenericSchema(Menu).add_schema().Schema(many=True)
-        result = [{text:'GedCipres'}]
+        result = [{"text_":'GedCipres'}]
         for module in menu_schema.dump(menus):
             module['expanded']=True
             cond="{}%".format(module['codeDroit']+'\_')
