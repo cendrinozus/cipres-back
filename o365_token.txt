@@ -1,0 +1,6 @@
+from O365 import Account
+
+scopes =  ["IMAP.AccessAsUser.All", "POP.AccessAsUser.All", "SMTP.Send", "Mail.Send", "offline_access"]
+
+account = Account(credentials=('50226557-ddc5-4eba-a561-45d95e58a160', '56fbc954-f0b3-4aa4-ac67-980ca68e72d5'))
+result = account.authenticate(scopes=scopes) 

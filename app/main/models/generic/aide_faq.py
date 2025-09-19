@@ -6,5 +6,5 @@ class AideFaq(Base):
 
 
     def __repr__(self):
-        return "<AideFaq '{}'>".format(self.nom)
+        return "[ AideFaq ] '{}'".format(self.question)
     

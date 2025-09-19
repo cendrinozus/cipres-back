@@ -7,5 +7,5 @@ class Grille(Base):
     
 
     def __repr__(self):
-        return "<Grille '{}'>".format(self.libelle)
+        return "[ Grille ] '{}'".format(self.titre)
     

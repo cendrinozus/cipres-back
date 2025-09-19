@@ -7,7 +7,7 @@ class Meuble(Base):
     etagere_collection=relationship('Etagere')
 
     def __repr__(self):
-        return "<Meuble '{}'>".format(self.code)
+        return "[ Meuble '{}' ]".format(self.code)
 
 
 

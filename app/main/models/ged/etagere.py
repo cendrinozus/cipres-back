@@ -7,4 +7,4 @@ class Etagere(Base):
     compartiment_collection=relationship('Compartiment')
 
     def __repr__(self):
-        return "<Etagère '{}'>".format(self.matricule)
+        return "[ Etagère '{}' ]".format(self.matricule)

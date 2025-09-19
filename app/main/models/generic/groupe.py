@@ -16,4 +16,4 @@ class Groupe(Base):
    
 
     def __repr__(self):
-        return "<Groupe '{}'>".format(self.nom)
+        return "[ Groupe ] '{}'".format(self.nom)

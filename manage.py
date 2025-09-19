@@ -2,25 +2,49 @@ import os
 import unittest
 from flask_cors import CORS
 
-from app.main import  create_app, db,Base
+from apscheduler.schedulers.background import BackgroundScheduler
+
+from dotenv import load_dotenv
+
+dotenv_path=os.path.join(os.path.dirname(__file__),'.env') # chemin des variables d'environnement, on peut remplace .env par un autre repertoire sur le serveur
+if os.path.exists(dotenv_path):
+    load_dotenv(dotenv_path)
+
+
+from app.main import  create_app, db,Base, define_mail_infos
 
 app = create_app('default')
 
+
 CORS(app)
+
 
 from app.main.controllers.GenericController import routeg
 from app.main.controllers.AuthentificationController import routeauth
 from app.main.controllers.GedController import routeged
-
-
+from app.main.controllers.GecController import routegec
+from app.main.controllers.GebController import routegeb
+from app.main.controllers.GefController import routegef
+#enregistrement des controlleurs
+app.register_blueprint(routegef)
+app.register_blueprint(routegeb)
+app.register_blueprint(routeged)
+app.register_blueprint(routegec)
 app.register_blueprint(routeg)
 app.register_blueprint(routeauth)
-app.register_blueprint(routeged)
+
+
+
+
 
 app.app_context().push()
+define_mail_infos(app)# recupération des infos SMPT depuis la base de donnée
+
 
 
 Base.prepare(db.engine,reflect=True)
+
+
 
 
 

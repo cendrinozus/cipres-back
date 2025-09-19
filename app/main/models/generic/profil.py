@@ -16,5 +16,5 @@ class Profil(Base):
     
 
     def __repr__(self):
-        return "<Profil '{}'>".format(self.nom)
+        return "[ Profil ] '{}'".format(self.nom)
 

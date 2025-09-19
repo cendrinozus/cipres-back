@@ -5,7 +5,7 @@ Nota: pip et virtualenv doivent être installés.
 Créer  virtualenv: python3 -m venv venv\
 Activer le virtualenv en allant à la racine du projet puis taper la commande : venv\Scripts\activate
 Installer  les packages: pip install -r requirements.txt\
-Les paramètres et variables d'environnement sont dans les fichier config.py et .flaskenv\
+Les paramètres et variables d'environnement sont dans les fichier config.py et .env\
 Les adapter
 \
 \
@@ -16,14 +16,11 @@ Ces 2 dernières commandes sont lancées à chaque mise à jour des modèles\
 Ouvrir http://localhost:5000  depuis un navigateur\
 Run tests by doing python tests.py
 
-pip freeze > requirements.txt
+pip install -r requirements.txt
 "# cipres-back" 
 "# cipres-back" 
 
 OCR
 https://ocrmypdf.readthedocs.io/en/latest/installation.html#native-windows 
 
-GIT
-git add .
-git commit
-git push
+

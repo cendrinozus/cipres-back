@@ -7,35 +7,26 @@ class Config(object):
     DB_USERNAME=os.environ.get('DB_USERNAME')
     DB_PASSWORD=os.environ.get('DB_PASSWORD')
     DB_HOST=os.environ.get('DB_HOST')
-    DATABASE_NAME=os.environ.get('DATABASE_NAME')
     DB_PORT=os.environ.get('DB_PORT')
+    DATABASE_NAME=os.environ.get('DATABASE_NAME')
+    ROUTE_PREFIX=os.environ.get('ROUTE_PREFIX')
     SQLALCHEMY_DATABASE_URI = "mysql+pymysql://%s:%s@%s:%s/%s" % (DB_USERNAME, DB_PASSWORD, DB_HOST,DB_PORT, DATABASE_NAME)
-    #SQLALCHEMY_DATABASE_URI = 'mysql+pymysql://root:admin@localhost:3306/gedcipres'
+    #SESSION_PERMANENT = False
+    #SESSION_TYPE = "filesystem"
 
-    
 
 class DevelopmentConfig(Config):
-    DEBUG = False
-    """SQLALCHEMY_DATABASE_URI = 'mysql+pymysql://root:Monfutur21@localhost:3306/flask'
-    SQLALCHEMY_BINDS='mysql+pymysql://root:Monfutur21@localhost:3306/flask'"""
-    #ENV= 'development'#added 
+    DEBUG = True
+
 
 class TestingConfig(Config):
     TESTING = True
     ENV= 'testing'
-    #SQLALCHEMY_DATABASE_URI = 'mysql+pymysql://root:Monfutur21@localhost:3306/flask'
-    #SQLALCHEMY_BINDS='mysql+pymysql://root:Monfutur21@localhost:3306/flask'
+
 
 class ProductionConfig(Config):
     ENV= 'production'
-    #SQLALCHEMY_DATABASE_URI = 'mysql+pymysql://root:Monfutur21@localhost:3306/flask'
-    #SQLALCHEMY_BINDS='mysql+pymysql://root:Monfutur21@localhost:3306/flask'
 
-#config = dict(
-#    dev=DevelopmentConfig,
-#    test=TestingConfig,
-#    prod=ProductionConfig
-#)
 
 config = {
  'dev': DevelopmentConfig,

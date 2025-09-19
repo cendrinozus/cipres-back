@@ -13,5 +13,6 @@ class Document(Base):
 
 
     def __repr__(self):
-        return "<Document 'ID : {} Nom : {}'>".format(self.id,self.nom)
+        return f"[ Document ] ID : {self.id} Nom : {self.nom} >"
+        
     

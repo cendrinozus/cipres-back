@@ -9,5 +9,5 @@ class Droit(Base):
 
 
     def __repr__(self):
-        return "<Droit '{}'>".format(self.libelle)
+        return "[ Droit ] '{}'".format(self.libelle)
  

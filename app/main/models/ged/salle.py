@@ -7,4 +7,4 @@ class Salle(Base):
     meuble_collection=relationship("Meuble")
 
     def __repr__(self):
-        return f"<Meuble {self.code}>"
+        return f"[ Meuble ] {self.code}"

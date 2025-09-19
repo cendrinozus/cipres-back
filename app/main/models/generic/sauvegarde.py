@@ -6,4 +6,4 @@ class Sauvegarde(Base):
     """ Modèle Sauvegarde """
     __tablename__ = "generic_sauvegarde"
     def __repr__(self):
-        return "<Sauvegarde '{}'>".format(self.chemin)
+        return "[ Sauvegarde ] '{}'".format(self.chemin)

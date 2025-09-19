@@ -5,4 +5,4 @@ class Trace(Base):
     __tablename__ = "generic_trace"
 
     def __repr__(self):
-        return "<AuditTrail '{}'>".format(self.nom)
+        return f"[ Trace ]'{self.dateEnregistrement+ ''+self.heureEnregistrement}'"

@@ -7,5 +7,5 @@ class Conteneur(Base):
     document_collection = relationship("Document")
 
     def __repr__(self):
-        return "<Conteneur '{}'>".format(self.code)
+        return "[ Conteneur ] '{}'".format(self.code)
 

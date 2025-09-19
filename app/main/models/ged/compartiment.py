@@ -7,7 +7,7 @@ class Compartiment(Base):
 
     conteneur_collection = relationship("Conteneur")
     def __repr__(self):
-        return "<Compartiment '{}'>".format(self.code)
+        return "[ Compartiment ] '{}'".format(self.code)
     def reorganiser(self):
         i=1
         self.conteneurs.sort(key=lambda conteneur: conteneur.positionDansCompartiment)

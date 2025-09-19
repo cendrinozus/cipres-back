@@ -1,11 +1,15 @@
-from flask import request
+from flask import current_app, request
 
 from app.main.services import GenericService
 
 from flask import Blueprint
 
-routeg = Blueprint(name='api',import_name=__name__,url_prefix='/gedcipres/generic')
+from ..config import Config
 
+routeg = Blueprint(name='api',import_name=__name__,url_prefix=str(Config.ROUTE_PREFIX)+'/generic')
+
+#routeg = Blueprint(name='api',import_name=__name__,url_prefix='/gedcipres/generic') #developpement
+#routeg = Blueprint(name='api',import_name=__name__,url_prefix='/generic') #deploiement
 
 
 @routeg.route('/ajouter', methods=['POST','GET'])
@@ -14,7 +18,7 @@ def ajouter():
 
 @routeg.route('/modifier', methods=['POST','GET'])
 def modifier():
-    return GenericService.save_new(request.form)
+    return GenericService.save_update(request.form)
 
 @routeg.route('/supprimer', methods=['POST','GET'])
 def supprimer():
@@ -40,6 +44,10 @@ def retirerElements():
 def lister():
     return GenericService.get_all(request.args)
 
+@routeg.route('/listerOr')
+def listerOr():
+    return GenericService.listerOr(request.args)
+
 @routeg.route('/getElements')
 def getElements():
     return GenericService.get_elements(request.args)
@@ -57,6 +65,10 @@ def getGroupesDroit():
 def getDroitsUtilisateur():
     return GenericService.get_droits_utilisateur(request.args)
 
+@routeg.route('/getUtilisateursDroit')
+def getUtilisateursDroit():
+    return GenericService.get_utilisateurs_droit(request.args)
+
 @routeg.route('/getAllCodesDroits')
 def getAllCodesDroits():
     return GenericService.get_all_codes_droits()
@@ -67,8 +79,7 @@ def getAutresElements():
     
 @routeg.route('/getElement')
 def getElement():
-    params=request.args
-    return GenericService.get_element(params)
+    return GenericService.get_element(request.args)
 
 @routeg.route('/getTotal')
 def getTotal():
@@ -76,5 +87,29 @@ def getTotal():
 
 @routeg.route('/sauvegarderBaseDeDonnees',methods=['POST','GET'])
 def sauvegarderBaseDeDonnees():
-    return GenericService.sauvegarder_base_de_donnees(request.args)
+    return GenericService.sauvegarder_base_de_donnees(request.args,all=True)
+
+@routeg.route('/sauvegarderLog',methods=['POST','GET'])
+def sauvegarderLogs():
+    return GenericService.sauvegarder_base_de_donnees(request.args,all=False)
+
+@routeg.route('/reinitialiserMdpUtilisateur',methods=['POST'])
+def reinitialiserMDP():
+    return GenericService.reinitialiser_MDP_utilisateur(request.form)
+
+@routeg.route('/getCollaborateursDirects')
+def getCollaborateursDirects():
+    return GenericService.get_collabo_groupeCollabo(request.args,False)
+
+@routeg.route('/getGroupesCollaborateurs')
+def getGroupesCollaborateurs():
+    return GenericService.get_collabo_groupeCollabo(request.args,True)
+
+@routeg.route('/getIdUtilisateur')
+def getIdUtilisateur():
+    return GenericService.get_id_utilisateur(request.args)
+
+@routeg.route('/infosDroitUtilisateur')
+def infosDroitUtilisateur():
+    return GenericService.retrieveDrois_profils_user()
 

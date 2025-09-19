@@ -6,4 +6,4 @@ class Formulaire(Base):
 
 
     def __repr__(self):
-        return "<Formulaire '{}'>".format(self.libelle)
+        return "[ Formulaire ] '{}'".format(self.nom)
