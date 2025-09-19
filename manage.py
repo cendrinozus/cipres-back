@@ -2,6 +2,7 @@ import os
 import unittest
 from flask_cors import CORS
 
+
 from apscheduler.schedulers.background import BackgroundScheduler
 
 from dotenv import load_dotenv
@@ -11,7 +12,8 @@ if os.path.exists(dotenv_path):
     load_dotenv(dotenv_path)
 
 
-from app.main import  create_app, db,Base, define_mail_infos
+from app.main import  create_app, db,Base, define_mail_infos, verifier_et_cloturer_interim
+
 
 app = create_app('default')
 
@@ -42,7 +44,15 @@ define_mail_infos(app)# recupération des infos SMPT depuis la base de donnée
 
 
 
+
+
 Base.prepare(db.engine,reflect=True)
+
+# Tâche planifiée
+scheduler = BackgroundScheduler()
+scheduler.add_job(func=lambda:verifier_et_cloturer_interim(app), trigger="cron", hour=0, minute=5)
+#scheduler.add_job(func=lambda:verifier_et_cloturer_interim(app), trigger="interval",  seconds=50)
+scheduler.start()
 
 
 

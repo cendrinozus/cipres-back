@@ -395,6 +395,8 @@ def get_all(params): #ceci fait un getAll quelque soit la table ou la vue passé
 			
         if (p== "ids"):
             requette +=  " id IN ("+params.get(p)+") AND "
+        if (p== "statuts"):
+            requette +=  " statut IN ('"+params.get(p).replace(",","','")+"') AND "
         
     requette+="1"
     requetteTotal = requette.replace("navrcf","%").replace("*","count(*) as total")
@@ -493,6 +495,8 @@ def listerOr(params): # à la différence de getAll, listerOr permet de faire un
         requetteData+=" LIMIT "+lalimite+" OFFSET "+ledebut
     requetteData = requetteData.replace("where  and", "where ")
     requetteData = requetteData.replace("and  and", "and")
+    db.session.expire_all()
+    db.session.remove()
     results=[dict(ligne) for ligne in db.session.execute(requetteData)]
     
 
@@ -562,9 +566,10 @@ def get_elements(params):# s[0].upper() + s[1:]
     classe_maitre=str_to_class(classe_maitre_name)
     classe_details=str_to_class(classe_details_name)
     detailsSchema=GenericSchema(classe_details).add_schema().Schema(many=True)
-   
-    MonObjet=db.session.query(classe_maitre).filter_by(id=maitre_id).first()
     
+    db.session.expire_all()
+    db.session.remove()
+    MonObjet=db.session.query(classe_maitre).filter_by(id=maitre_id).first()
     return jsonify(detailsSchema.dump(getattr(MonObjet,details)))
 
 

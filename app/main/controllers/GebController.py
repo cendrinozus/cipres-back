@@ -212,9 +212,17 @@ def modifierProgrammesLigne():
 def changerStatutLignePlan():
     return GebService.changer_statut_lignePlan(request.form)
 
+@routegeb.route('/changerStatutPlanAction',methods=['POST','GET'])
+def changerStatutPlanAction():
+    return GebService.changer_Statut_PlanAction(request.form)
+
 @routegeb.route('/libererOrdonnancement',methods=['POST','GET'])
 def libererOrdonnancement():
     return GebService.liberer_Ordonnancement(request.form) 
+
+@routegeb.route('/libererEngagement',methods=['POST','GET'])
+def libererEngagement():
+    return GebService.liberer_Engagement(request.form)
 
 @routegeb.route('/annulerOrdonnancement',methods=['POST','GET'])
 def annulerOrdonnancement():
@@ -223,6 +231,10 @@ def annulerOrdonnancement():
 @routegeb.route('/reporterActivitesSurBudget',methods=['POST','GET'])
 def reporterActivitesSurBudget():
     return GebService.reporter_activitesSurBudget(request.form)
+
+@routegeb.route('/verifierInfosBudget',methods=['POST','GET'])
+def verifierInfosBudget():
+    return GebService.check_infos_validation_budget(request.form)
 
 @routegeb.route('/importerDecisionBudget',methods=['POST','GET'])
 def importerDecisionBudget():
@@ -235,3 +247,15 @@ def importerDecisionCollectif():
 @routegeb.route('/instanceChezQui')
 def instanceChezQui():
     return GebService.getInstanceChezQui(request.args)
+
+@routegeb.route('/ajouterInterim',methods=['POST','GET'])
+def ajouterInterim():
+    return GebService.ajouter_interim(request.form) 
+
+@routegeb.route('/annulerInterim',methods=['POST','GET'])
+def annulerInterim():
+    return GebService.annuler_interim(request.form) 
+
+@routegeb.route('/appliquerTotalPrevision',methods=['POST','GET'])
+def appliquerTotalPrevision():
+    return GebService.appliquer_totalPrevision(request.form) 

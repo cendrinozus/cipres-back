@@ -34,10 +34,11 @@ class WorkflowEngagement():
                                 engagement.position=positionActuelleUser+1
                                 engagement.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b> Projet d\'engagement transféré à '+\
                                 ' <font color="#256FBC">'+utilisateur.getNoms()+'</font> par <font color="red">'+l_utilisateur.getNoms()+'</font>.<br/><br/>'
+                                db.session.add(engagement)
                                 db.session.add(utilisateur)
-                #On retire l'instance à l'utilisateur actuel
-                l_utilisateur.instanceEngagement=l_utilisateur.instanceEngagement.replace('-'+str(engagement.id)+'-', '-')
-                db.session.add(l_utilisateur)
+                                #On retire l'instance à l'utilisateur actuel
+                                l_utilisateur.instanceEngagement=l_utilisateur.instanceEngagement.replace('-'+str(engagement.id)+'-', '-')
+                                db.session.add(l_utilisateur)
                 try:
                     db.session.commit()
                 except Exception as e:
@@ -58,18 +59,34 @@ class WorkflowEngagement():
                                 engagement.position=positionActuelleUser-1
                                 engagement.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b> Projet d\'engagement transféré à '+\
                                 ' <font color="#256FBC">'+utilisateur.getNoms()+'</font> par <font color="red">'+l_utilisateur.getNoms()+'</font>.<br/><br/>'
+                                db.session.add(engagement)
                                 db.session.add(utilisateur)
-                    #On retire l'instance à l'utilisateur actuel
-                    l_utilisateur.instanceEngagement=l_utilisateur.instanceEngagement.replace('-'+str(engagement.id)+'-', '-')
-                    db.session.add(l_utilisateur)
+                                #On retire l'instance à l'utilisateur actuel
+                                l_utilisateur.instanceEngagement=l_utilisateur.instanceEngagement.replace('-'+str(engagement.id)+'-', '-')
+                                db.session.add(l_utilisateur)
                     try:
                         db.session.commit()
                     except Exception as e:
                         db.session.rollback()
             
         
-        
-    
+    #permet d'envoyer l'engagement à l'instance de la dernière personne du workflow sans influencer la position de l'engagement    
+    def EnvoyerInstanceLastWorkFlow(self,l_utilisateur,engagement):
+        if(l_utilisateur.fonction.code in self.niveaux):
+            groupeValidateur=db.session.query(Groupe).filter_by(code=Parametre(code="P21").get_valeur()).first()
+            for utilisateur in groupeValidateur.utilisateur_collection:
+                #assignation de l'instance à l'utilisateur à la position n+1 du workflow
+                if(utilisateur.fonction.code==self.niveaux[-1]):
+                    if('-'+str(engagement.id)+'-' not in  utilisateur.instanceEngagement):
+                        utilisateur.instanceEngagement+=str(engagement.id)+"-"
+                        engagement.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b> Projet d\'engagement transféré à '+\
+                        ' <font color="#256FBC">'+utilisateur.getNoms()+'</font> par <font color="red">'+l_utilisateur.getNoms()+'</font>.<br/><br/>'
+                        db.session.add(engagement)
+                        db.session.add(utilisateur)
+                try:
+                    db.session.commit()
+                except Exception as e:
+                    db.session.rollback()
    
         
  

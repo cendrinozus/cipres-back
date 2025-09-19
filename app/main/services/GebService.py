@@ -63,10 +63,176 @@ from app.main.models.generic.etat import Etat
 from app.main.models.generic.utilisateur import Utilisateur
 from app.main.models.generic.groupe import Groupe
 from app.main.models.gec.courrier_arrivee import CourrierArrivee
+from app.main.models.generic.interim import Interim
 
 
 
 
+
+def ajouter_interim(params):
+    # Vérifier s'il a ya une intérim en cours par rapport à la période
+    interims= db.session.query(Interim).\
+    from_statement(text("SELECT * FROM generic_interim WHERE (:dateDebut BETWEEN debut AND fin) or (:dateFin BETWEEN debut AND fin) or (:dateDebut<= debut and :dateFin>= fin)"))\
+    .params(dateFin=params.get("fin"),dateDebut=params.get("debut")).all()
+    if len(interims)==0:
+        new_interim=Interim()
+        new_interim=set_instance_attribut(params,new_interim,True)
+        interimaire=db.session.query(Utilisateur).filter_by(id=params.get("personneInterim")).first()
+        #recuperer l'id de la SE
+        user_se= db.session.query(Utilisateur).filter_by(appellation="SE").first()
+        
+        if user_se and interimaire:
+            #transmettre les instanceOrdonnancement et instanceEngagement de la SE à l'intérimaire Et les retirer chez la SE
+            lesid_engagements=copy.deepcopy (user_se.instanceEngagement.split("-"))
+            for idEngagment in  lesid_engagements:
+                if(idEngagment!="" and '-'+idEngagment+'-' not in  interimaire.instanceEngagement):
+                    interimaire.instanceEngagement+=idEngagment+"-"
+                
+                user_se.instanceEngagement=user_se.instanceEngagement.replace('-'+idEngagment+'-','-')
+                #remettre l'id de l'interimaire dans les validations en lien avec les engagements en instance
+                validationEng=db.session.query(Validation).filter_by(depense_id=idEngagment,utilisateur_id=user_se.id).first()
+                if validationEng:
+                    validationEng.utilisateur_id=interimaire.id
+                    db.session.add(validationEng)
+            lesid_ordon=copy.deepcopy (user_se.instanceOrdonnancement.split("-"))
+            for idOrdon in  lesid_ordon:
+                if(idOrdon!="" and '-'+idOrdon+'-' not in  interimaire.instanceOrdonnancement):
+                    interimaire.instanceOrdonnancement+=idOrdon+"-"
+                
+                user_se.instanceOrdonnancement=user_se.instanceOrdonnancement.replace('-'+idOrdon+'-','-')
+                #remettre l'id de la SE dans les validations en lien avec les  ordonnancements en instance
+                validationOrd=db.session.query(Validation).filter_by(imputation_id=idOrdon,utilisateur_id=user_se.id).first()
+                if validationOrd:
+                    validationOrd.utilisateur_id=interimaire.id
+                    db.session.add(validationOrd)
+                
+            #mettre l'interimaire au groupe ORDONNATEUR et y retirer la SE
+            groupOrdonnateur=db.session.query(Groupe).filter_by(code="ORD").first()
+            if groupOrdonnateur:
+                if interimaire not in groupOrdonnateur.utilisateur_collection:
+                    groupOrdonnateur.utilisateur_collection.append(interimaire)
+                if user_se in groupOrdonnateur.utilisateur_collection:
+                    groupOrdonnateur.utilisateur_collection.remove(user_se)
+                db.session.add(groupOrdonnateur)
+            #mettre l'interimaire au groupe ORDONNANCEMENT==IMPUTATION et y retirer la SE
+            groupOrd=db.session.query(Groupe).filter_by(code="VIMP").first()
+            if groupOrd:
+                if interimaire not in groupOrd.utilisateur_collection:
+                    groupOrd.utilisateur_collection.append(interimaire)
+                if user_se in groupOrd.utilisateur_collection:
+                    groupOrd.utilisateur_collection.remove(user_se)
+                db.session.add(groupOrd)
+            #mettre l'interimaire au groupe ENGAGEMENT DEPENSE et y retirer la SE
+            groupDep=db.session.query(Groupe).filter_by(code="VDEP").first()
+            if groupDep:
+                if interimaire not in groupDep.utilisateur_collection:
+                    groupDep.utilisateur_collection.append(interimaire)
+                if user_se in groupDep.utilisateur_collection:
+                    groupDep.utilisateur_collection.remove(user_se)
+                db.session.add(groupDep)
+            #mettre l'interimaire au groupe SE
+            groupSE=db.session.query(Groupe).filter_by(code="SE").first()
+            if groupSE:
+                if interimaire not in groupSE.utilisateur_collection:
+                    groupSE.utilisateur_collection.append(interimaire)
+                db.session.add(groupSE)
+            #donner la fonction SE à l'interimair
+            fonctionSE=db.session.query(Fonction).filter_by(code="SE").first()
+            if fonctionSE:
+               new_interim.codeFonction=interimaire.fonction.code
+               interimaire.fonction= fonctionSE
+
+            db.session.add(new_interim)
+            db.session.add(user_se)
+
+            try:
+                db.session.commit()
+            except Exception as e:
+                db.session.rollback()
+                return {'success': False}
+    else:
+        return {"success":False,'message' : "ATTENTION ! IL EXISTE DEJA UN INTERIM SUR CETTE PERIODE."}
+    return {"success":True}
+
+
+def annuler_interim(params):
+    interim= db.session.query(Interim).filter_by(id=params.get("id"),cloture=0).first()
+    #recuperer l'id de la SE
+    user_se= db.session.query(Utilisateur).filter_by(appellation="SE").first()
+    
+    if user_se and interim:
+        #remettre les instanceOrdonnancement et instanceEngagement à la SE et les retirer de l'interimaire
+        lesid_engagements=copy.deepcopy (interim.utilisateur.instanceEngagement.split("-"))
+        for idEngagment in  lesid_engagements:
+            if(idEngagment!="" and '-'+str(idEngagment)+'-' not in  user_se.instanceEngagement):
+                user_se.instanceEngagement+=str(idEngagment)+"-"
+            
+            interim.utilisateur.instanceEngagement=interim.utilisateur.instanceEngagement.replace('-'+str(idEngagment)+'-','-')
+            #remettre l'id de la SE dans les validations en lien avec les engagements en instance
+            validationEng=db.session.query(Validation).filter_by(depense_id=idEngagment,utilisateur_id=interim.personneInterim).first()
+            if validationEng:
+                validationEng.utilisateur_id=user_se.id
+                db.session.add(validationEng)
+        lesid_ordon=copy.deepcopy (interim.utilisateur.instanceOrdonnancement.split("-"))
+        for idOrdon in  lesid_ordon:
+            if(idOrdon!="" and '-'+str(idOrdon)+'-' not in  user_se.instanceOrdonnancement):
+                user_se.instanceOrdonnancement+=str(idOrdon)+"-"
+            
+            interim.utilisateur.instanceOrdonnancement=interim.utilisateur.instanceOrdonnancement.replace('-'+str(idOrdon)+'-','-')
+            #remettre l'id de la SE dans les validations en lien avec les  ordonnancements en instance
+            validationOrd=db.session.query(Validation).filter_by(imputation_id=idOrdon,utilisateur_id=interim.personneInterim ).first()
+            if validationOrd:
+                validationOrd.utilisateur_id=user_se.id
+                db.session.add(validationOrd)
+            
+        #RETIRER l'interimaire au groupe ORDONNATEUR et y mettre la SE
+        groupOrdonnateur=db.session.query(Groupe).filter_by(code="ORD").first()
+        if groupOrdonnateur:
+            if interim.utilisateur in groupOrdonnateur.utilisateur_collection:
+                groupOrdonnateur.utilisateur_collection.remove(interim.utilisateur)
+            if user_se not in groupOrdonnateur.utilisateur_collection:
+                groupOrdonnateur.utilisateur_collection.append(user_se)
+            db.session.add(groupOrdonnateur)
+        #retirer l'interimaire de groupe IMPUTATION==ORDONNANCEMENT et y remettre SE
+        groupOrd=db.session.query(Groupe).filter_by(code="VIMP").first()
+        if groupOrd:
+            if interim.utilisateur in groupOrd.utilisateur_collection:
+                groupOrd.utilisateur_collection.remove(interim.utilisateur)
+            if user_se not in groupOrd.utilisateur_collection:
+                groupOrd.utilisateur_collection.append(user_se)
+        #Retirer l'interimaire au groupe ENGAGEMENT DEPENSE et y remettre la SE
+        groupDep=db.session.query(Groupe).filter_by(code="VDEP").first()
+        if groupDep:
+            if interim.utilisateur in groupDep.utilisateur_collection:
+                groupDep.utilisateur_collection.remove(interim.utilisateur)
+            if user_se not in groupDep.utilisateur_collection:
+                groupDep.utilisateur_collection.append(user_se)
+            db.session.add(groupDep)
+        #retirer l'interimaire du groupe SE
+        groupSE=db.session.query(Groupe).filter_by(code="SE").first()
+        if groupSE:
+            if interim.utilisateur in groupSE.utilisateur_collection:
+                groupSE.utilisateur_collection.remove(interim.utilisateur)
+        
+        #retirer la fonction SE à l'interimaire
+        fonctionInterim=db.session.query(Fonction).filter_by(code=interim.codeFonction).first()
+        if fonctionInterim:
+            interim.utilisateur.fonction= fonctionInterim
+
+        interim.cloture = 2 # SI c'est 2 c'est une annulation
+        db.session.add(user_se)
+        db.session.add(interim)
+        db.session.add(groupOrd)
+        db.session.add(groupSE)
+        try:
+            db.session.commit()
+            db.session.query(Interim).filter_by(id =interim.id).delete()
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+    else:
+        return {"success":False,'message' : "ATTENTION! Une erreure est survenue."}
+    return {"success":True}
 
 
 #permet de générer les écritures d'une imputation
@@ -200,58 +366,76 @@ def importer_budget (params):
                     if(sh.cell(5, 11).value):
                         lignebudgetaire.montantDefinitif=float(sh.cell(5, 11).value)
                     #mise à jour du budget
+                    if(isinstance(lignebudgetaire.montant,float)):
+                        lignebudgetaire.budget.montant+=lignebudgetaire.montantDefinitif
+                    else:
+                        lignebudgetaire.budget.montant+=float(lignebudgetaire.montantDefinitif)
                     
-                    lignebudgetaire.budget.montant+=lignebudgetaire.montant
                     #save_changes(lignebudgetaire)
                     #On récupere les lignes de depense
                     df = pd.read_excel(file, sheetName, skiprows=7)
                     #remplacer NA par ''
                     df.fillna('', inplace=True)
                     for i in range(len(df)):
-                        if(str(df.loc[i, "Date"]).strip()!=""):
+                        if(df.loc[i, "Montant engagé"]!=""):
                             nomFournisseur=str(df.loc[i, "Nom & prénom ou Raison sociale du Fournisseur"])
-                            if(nomFournisseur): #recuperation du nom de fournisseur
-                                #on vérifie si le fournisseur existe, sinon on le crée
-                                fournisseur=db.session.query(Fournisseur).filter_by(nom=nomFournisseur).first()
-                                if(not fournisseur):#
-                                    newFournisseur=Fournisseur()
-                                    newFournisseur.nom=nomFournisseur
-                                    db.session.add(newFournisseur)
-                                    db.session.commit()
-                                    fournisseur=newFournisseur
-                                #on crée la depense
-                                depense=Depense()
-                                if(str(df.loc[i, "N° Bon de commande"])):
-                                    depense.numeroBonDeCommande="BC"+str(int(df.loc[i, "N° Bon de commande"])).zfill(4)+"-"+str(budget.annee)
-                                depense.libelle=str(df.loc[i, "Objet de la dépense"])
-                                depense.statut="VALIDEE"
-                                depense.importe=1
-                                depense.budget_id=budget.id
-                                depense.dateEnregistrement=datetime.now().strftime('%d/%m/%Y %H:%M:%S')
-                                depense.fournisseur_id=fournisseur.id
-                                depense.montant=float(df.loc[i, "Montant engagé"])
-                                depense.montantEnLettre=num2words(depense.montant,lang="fr").capitalize()
+                            if(nomFournisseur.strip()==""): #si la colonne est vide, c'est un client divers
+                                nomFournisseur="Client divers"
+                            #on vérifie si le fournisseur existe, sinon on le crée
+                            fournisseur=db.session.query(Fournisseur).filter_by(nom=nomFournisseur).first()
+                            
+                            if(not fournisseur):#
+                                newFournisseur=Fournisseur()
+                                newFournisseur.nom=nomFournisseur
+                                db.session.add(newFournisseur)
+                                db.session.commit()
+                                fournisseur=newFournisseur
+                            #on crée la depense
+                            depense=Depense()
+                            if(str(df.loc[i, "N° Bon de commande"])):
+                                depense.numeroBonDeCommande="BC"+str(int(df.loc[i, "N° Bon de commande"])).zfill(4)+"-"+str(budget.annee)
+                            depense.libelle=str(df.loc[i, "Objet de la dépense"])
+                            depense.statut="VALIDE"
+                            depense.importe=1
+                            depense.budget_id=budget.id
+                            depense.dateEnregistrement=datetime.now().strftime('%d/%m/%Y %H:%M:%S')
+                            depense.fournisseur_id=fournisseur.id
+                            depense.montant=0
+                            depense.montant=float(str(df.loc[i, "Montant engagé"]))
+                            depense.montantEnLettre=num2words(depense.montant,lang="fr").capitalize()
+                            try:
                                 depense.dateRealisation=datetime.fromisoformat(str(df.loc[i, "Date"])).strftime('%d/%m/%Y')
                                 depense.dateValidation=datetime.fromisoformat(str(df.loc[i, "Date"])).strftime('%Y/%m/%d')
-                                
-                                db.session.add(depense)
-                                db.session.commit()
-                                #on cree l'engagement
-                                engagement=Engagement()
-                                engagement.importe=1
-                                if(str(df.loc[i, "N° Bon d'engagement"])):
+                            except:
+                                depense.dateRealisation=datetime(budget.annee,12,31).strftime('%d/%m/%Y')
+                                depense.dateValidation=datetime(budget.annee,12,31).strftime('%Y/%m/%d')
+                            
+                            db.session.add(depense)
+                            db.session.commit()
+                            #on cree l'engagement
+                            engagement=Engagement()
+                            engagement.importe=1
+                            if(str(df.loc[i, "N° Bon d'engagement"]).strip()):
+                                try:
                                     engagement.reference=str(int(df.loc[i, "N° Bon d'engagement"])).zfill(4)+"/E/"+str(budget.annee)
-                                engagement.Depense_id=depense.id
-                                engagement.montant=float(df.loc[i, "Montant engagé"])
-                                engagement.dateEnregistrement=datetime.now().strftime('%d/%m/%Y %H:%M:%S')
-                                engagement.LigneBudgetaire_id=lignebudgetaire.id
-                                engagement.cumulEngagement=float(df.loc[i, "Cumul des engagements"])
-                                engagement.creditRestant=float(df.loc[i, "Crédit disponible"])
-                                db.session.add(engagement)
-                                db.session.commit() 
-                                #on met à jour la ligne budgetaire
-                                lignebudgetaire.cumulEngagement+=engagement.montant
-                    
+                                except:
+                                    engagement.reference=""
+                            engagement.Depense_id=depense.id
+                            engagement.montant=0
+                            engagement.montant=float(str(df.loc[i, "Montant engagé"]))
+                            engagement.dateEnregistrement=datetime.now().strftime('%d/%m/%Y %H:%M:%S')
+                            engagement.LigneBudgetaire_id=lignebudgetaire.id
+                            
+                            if(str(df.loc[i, "Cumul des engagements"])!=""):
+                                engagement.cumulEngagement=float(str(df.loc[i, "Cumul des engagements"]))
+                            if(str(df.loc[i, "Crédit disponible"])!=""):
+                                engagement.creditRestant=float(str(df.loc[i, "Crédit disponible"]))
+                            db.session.add(engagement)
+                            db.session.commit() 
+                            #on met à jour la ligne budgetaire
+                            lignebudgetaire.cumulEngagement+=engagement.montant
+                            lignebudgetaire.creditRestant=engagement.creditRestant
+                
                     
                     #lignebudgetaire.budget.trace=""
                     save_changes(lignebudgetaire)
@@ -580,11 +764,20 @@ def changer_statut_lignePlan(params):
             db.session.commit()
         except Exception as e: 
             {"success":False}
-                
-           
 
     return {"success":True}
 
+def changer_Statut_PlanAction(params):
+    paction=db.session.query(ExecutionPlanStrategique).filter_by(id=params.get("id")).first()
+    if(paction):
+        paction.statut=int(params.get("statut"))
+        db.session.add(paction)
+        try:           
+            db.session.commit()
+        except Exception as e: 
+            {"success":False}
+
+    return {"success":True}
 
 #permet de rattacher un courrier à une facture
 def rattacher_courrierFacture(params):
@@ -711,6 +904,21 @@ def affect_ExecutionPlanstrategique_previsions(params):
 
     return {"success":True}
 
+# calcul le total prevision des activité du plan d'action à partir des prévision budgetaires
+def appliquer_totalPrevision(params):
+    
+    sql=text("UPDATE geb_execution_plan_strategique e SET e.montantPrevision=\
+            (SELECT sum(`montant`) FROM  `geb_prevision_budgetaire` p  where e.id=p.activite_id and p.budget_id=:b_id) \
+            where e.id=:pa_id ") 
+    try:
+        db.session.execute(sql,{ "pa_id":params.get("pa_id"),"b_id":params.get("budget_id")})
+        db.session.commit() 
+    except Exception as e:
+        db.session.rollback()
+        return {'success': False}
+
+    return {"success":True}
+
 # reporter le montant restant de l'activité sur le montant de l'activité de l'année suivante
 def reporter_activitesSurBudget(params):
     """ print("zzzzzzzzzzzzzzzzzzzzzzzzz")
@@ -727,6 +935,7 @@ def reporter_activitesSurBudget(params):
                     activiteSuivante=db.session.query(ExecutionPlanStrategique).filter_by(lignePlanStrategique_id=activite.lignePlanStrategique_id,budget_id=budget.id).first()
                     if activiteSuivante:
                         activiteSuivante.montantPrevision+=diff
+                        activiteSuivante.programme_id=activite.programme_id
                     else:
                         activiteSuivante=ExecutionPlanStrategique()
                         activiteSuivante.budget_id=budget.id
@@ -887,6 +1096,7 @@ def save_budget(params):
             genererPlanAction(new_budget)
             response_object = {'success': True,'data':budget_schema.dump(new_budget),'message':"Le Budget, les lignes budgétaires et le plan d'action ont été bien générés"}
         except Exception as e:
+            print(e)
             response_object = {'success': False,'message':"Le plan d'action n'a pas pu être généré !"}  
     except Exception as e:
         response_object = {'success': False,'message':"Les lignes budgétaires n'ont pas pu être générées !"} 
@@ -1147,6 +1357,7 @@ def save_new_details_depense(params):
                     New_engagement.dateEnregistrement=datetime.now().strftime('%d/%m/%Y %H:%M:%S')   
                     New_engagement.cumulEngagement=la_LigneBudgetaire.cumulEngagement
                     New_engagement.montant=new_Detailsdepense.montant
+                    New_engagement.cumulEngagement+New_engagement.montant
                     New_engagement.creditRestant=la_LigneBudgetaire.montantDefinitif-(New_engagement.cumulEngagement+New_engagement.montant)
                     creditLigne=New_engagement.creditRestant
                         
@@ -1265,6 +1476,7 @@ def soumettre_depense(params):
             depense.statut="SOUMIS"
             depense.groupe_id=groupeValidateur.id
             depense.intervenant_ids="-"
+            depense.agentAdministratif_id=utilisateur.id
             depense.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b><font color="red"> Engagement soumis '+\
             ' </font> par <font color="#256FBC">'+utilisateur.getNoms()+'</font>.<br/><br/>'
             for engagement in depense.engagement_collection:
@@ -1332,12 +1544,35 @@ def save_update_imputation(params):
 
 def  liberer_Ordonnancement(params):
     #informations du front
-    classe=params.get("classe")
     utilisateur=db.session.query(Utilisateur).filter_by(id=params.get("idUtilisateur")).first()
     for idc in params.get("ids").split(','):
         utilisateur.instanceOrdonnancement=utilisateur.instanceOrdonnancement.replace('-'+idc+'-', '-')
         
-        db.session.merge(utilisateur)
+    db.session.add(utilisateur)
+    try:
+        db.session.commit()
+    except Exception as e:
+        return {"success":False}
+
+    return jsonify({"success":True})
+
+def  liberer_Engagement(params):
+    #informations du front
+    utilisateur=db.session.query(Utilisateur).filter_by(id=params.get("idUtilisateur")).first()
+    ordonnateur=db.session.query(Groupe).filter_by(code=Parametre(code="P22").get_valeur()).first()
+    workflowEng=WorkflowEngagement()
+    if utilisateur and ordonnateur:
+        for idc in params.get("ids").split(','):
+            utilisateur.instanceEngagement=utilisateur.instanceEngagement.replace('-'+idc+'-', '-')
+            #si l'utilisateur est ordonnateur, et que l'estance a pour statut VALIDE, on avance le workflow
+            if utilisateur in ordonnateur.utilisateur_collection:
+                depense=db.session.query(Depense).filter_by(id=idc).first()
+                if workflowEng and depense and depense.statut in ["VALIDE","REALISE"]:
+                    if (depense.position+1<len(workflowEng.niveaux)):
+                        depense.position=depense.position+1
+                        db.session.add(depense)
+            
+        db.session.add(utilisateur)
     try:
         db.session.commit()
     except Exception as e:
@@ -1599,6 +1834,22 @@ def save_document_facture(params):
                 
     return {"success":True}
 
+#permet de vérifier s'il existe des lignes de plan d'action sans programme et des prévision sans activité
+def check_infos_validation_budget(params):
+    previsions=db.session.query(PrevisionBudgetaire) .filter(
+        PrevisionBudgetaire.budget_id == params.get("budget_id"),
+        PrevisionBudgetaire.activite_id.is_(None)).all()
+    planactions=db.session.query(ExecutionPlanStrategique).filter(
+        ExecutionPlanStrategique.budget_id == params.get("budget_id"),
+        ExecutionPlanStrategique.programme_id.is_(None)).all()
+
+    if(len(previsions)>0):
+        return {"success":False,"message":"Attention! Il existe des prévisions budgétaires qui ne sont pas liées à une activité du plan d'action."}
+    if(len(planactions)>0):
+        return {"success":False,"message":"Attention! Il existe des activités du plan d'action qui ne sont pas liées à un programme."}
+                
+    return {"success":True}
+
 #permet d'enregistrer la décision du budget
 def save_decision(params):
     instance=None
@@ -1645,7 +1896,7 @@ def soumettre_imputation(params):
         groupeValidateur=db.session.query(Groupe).filter_by(code=Parametre(code="P23").get_valeur()).first() 
         utilisateur=db.session.query(Utilisateur).filter_by(id=params.get("utilisateurId")).first()
         imputation.statut="PROJET"
-        imputation.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b><font color="red"> Ordonnancement envoyé à la comptabilité '+\
+        imputation.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b><font color="red"> Ordonnancement soumis '+\
             ' </font> par <font color="#256FBC">'+utilisateur.getNoms()+'</font>.<br/><br/>'
         imputation.groupe_id=groupeValidateur.id
         imputation.intervenant_ids="-"
@@ -1936,11 +2187,13 @@ def create_validation(groupeValidateur,instance,typeInstance,l_utilisateur):
             for utilisateur in groupeValidateur.utilisateur_collection:
                 if(not (utilisateur in ordonnateur.utilisateur_collection and instance.possedeBonDeCommande==0 )):
                     validation=Validation()
-                    """ validation.dateAction=datetime.now().strftime('%d/%m/%Y %H:%M:%S') """
-                    """ validation.action=="VISE" """
+                    if(l_utilisateur in groupeValidateur.utilisateur_collection and l_utilisateur.id==utilisateur.id):
+                        validation.dateAction=datetime.now().strftime('%d/%m/%Y %H:%M:%S')
+                        validation.action="VISE"
                     validation.depense_id=instance.id
                     validation.utilisateur_id =utilisateur.id
-                    db.session.add(validation) 
+                    db.session.add(validation)
+             
             #transfert de l'instance
             #si l'utilisateur qui crée la validation est un validateur, on transfert l'engagment à l'utilisateur n+1
             if(l_utilisateur in groupeValidateur.utilisateur_collection):
@@ -1967,7 +2220,7 @@ def create_validation(groupeValidateur,instance,typeInstance,l_utilisateur):
                     if(utilisateur.fonction.code==workflowEngagement[0]):
                         if('-'+str(instance.id)+'-' not in  utilisateur.instanceEngagement):
                             utilisateur.instanceEngagement+=str(instance.id)+"-"
-                            instance.position=workflowEngagement[0]
+                            instance.position=workflowEngagement.index(utilisateur.fonction.code)
                             instance.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b> Projet d\'engagement transféré à '+\
                                 ' <font color="#256FBC">'+utilisateur.getNoms()+'</font> par <font color="red">'+l_utilisateur.getNoms()+'</font>.<br/><br/>'
                             db.session.add(utilisateur)
@@ -1984,8 +2237,9 @@ def create_validation(groupeValidateur,instance,typeInstance,l_utilisateur):
             #création des validations
             for utilisateur in groupeValidateur.utilisateur_collection:
                 validation=Validation()
-                """ validation.dateAction=datetime.now().strftime('%d/%m/%Y %H:%M:%S') """
-                """ validation.action=="VISE" """
+                if(l_utilisateur in groupeValidateur.utilisateur_collection and l_utilisateur.id==utilisateur.id):
+                    validation.dateAction=datetime.now().strftime('%d/%m/%Y %H:%M:%S')
+                    validation.action="VISE"
                 validation.imputation_id=instance.id
                 validation.utilisateur_id =utilisateur.id
                 db.session.add(validation)
@@ -2000,15 +2254,15 @@ def create_validation(groupeValidateur,instance,typeInstance,l_utilisateur):
                             if('-'+str(instance.id)+'-' not in  utilisateurN1.instanceOrdonnancement):
                                 utilisateurN1.instanceOrdonnancement+=str(instance.id)+"-"
                                 instance.position=positionActuelleUserN1
-                                instance.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b> Projet d\'engagement transféré à '+\
+                                instance.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b> Projet d\'ordonnancement transféré à '+\
                                 ' <font color="#256FBC">'+utilisateurN1.getNoms()+'</font> par <font color="red">'+l_utilisateur.getNoms()+'</font>.<br/><br/>'
                                 db.session.add(utilisateurN1)
             else:#on transfert à l'utilisateur à la postion 0 du workflow
                 if(utilisateur.fonction.code==workflowOrdonnancement[0]):
                     if('-'+str(instance.id)+'-' not in  utilisateur.instanceOrdonnancement):
                         utilisateur.instanceOrdonnancement+=str(instance.id)+"-"
-                        instance.position=workflowEngagement[0]
-                        instance.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b> Projet d\'engagement transféré à '+\
+                        instance.position=workflowEngagement.index(utilisateur.fonction.code)
+                        instance.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b> Projet d\'ordonnancement transféré à '+\
                                 ' <font color="#256FBC">'+utilisateur.getNoms()+'</font> par <font color="red">'+l_utilisateur.getNoms()+'</font>.<br/><br/>'
                         db.session.add(utilisateur)
 
@@ -2076,6 +2330,7 @@ def faire_validation(params):
                             l_instance.rejeterPropostionValidation(l_utilisateur)
                         elif(la_validation.action=="VALIDE"):
                             l_instance.accepterPropostionValidation(l_utilisateur)
+                            workflowEng.EnvoyerInstanceLastWorkFlow(l_utilisateur,l_instance)
 
                 if(la_validation.action=="VALIDE" ):
                     la_validation.action="VISE"

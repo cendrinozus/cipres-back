@@ -20,3 +20,5 @@ class PrevisionBudgetaire(Base):
             self.montant=float(mont)
         except:
             self.montant=0
+
+            

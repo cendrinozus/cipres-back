@@ -34,10 +34,11 @@ class WorkflowOrdonnancement():
                                 ordonnancement.position=positionActuelleUser+1
                                 ordonnancement.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b> Projet d\'ordonnancement transféré à '+\
                                 ' <font color="#256FBC">'+utilisateur.getNoms()+'</font> par <font color="red">'+l_utilisateur.getNoms()+'</font>.<br/><br/>'
+                                db.session.add(ordonnancement)
                                 db.session.add(utilisateur)
-                #On retire l'instance à l'utilisateur actuel
-                l_utilisateur.instanceOrdonnancement=l_utilisateur.instanceOrdonnancement.replace('-'+str(ordonnancement.id)+'-', '-')
-                db.session.add(l_utilisateur)
+                                #On retire l'instance à l'utilisateur actuel
+                                l_utilisateur.instanceOrdonnancement=l_utilisateur.instanceOrdonnancement.replace('-'+str(ordonnancement.id)+'-', '-')
+                                db.session.add(l_utilisateur)
                 try:
                     db.session.commit()
                 except Exception as e:
@@ -58,10 +59,11 @@ class WorkflowOrdonnancement():
                                 ordonnancement.position=positionActuelleUser-1
                                 ordonnancement.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b> Projet d\'ordonnancement transféré à '+\
                                 ' <font color="#256FBC">'+utilisateur.getNoms()+'</font> par <font color="red">'+l_utilisateur.getNoms()+'</font>.<br/><br/>'
+                                db.session.add(ordonnancement)
                                 db.session.add(utilisateur)
-                    #On retire l'instance à l'utilisateur actuel
-                    l_utilisateur.instanceOrdonnancement=l_utilisateur.instanceOrdonnancement.replace('-'+str(ordonnancement.id)+'-', '-')
-                    db.session.add(l_utilisateur)
+                                #On retire l'instance à l'utilisateur actuel
+                                l_utilisateur.instanceOrdonnancement=l_utilisateur.instanceOrdonnancement.replace('-'+str(ordonnancement.id)+'-', '-')
+                                db.session.add(l_utilisateur)
                     try:
                         db.session.commit()
                     except Exception as e:
