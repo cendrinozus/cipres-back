@@ -32,8 +32,8 @@ class WorkflowOrdonnancement():
                             if('-'+str(ordonnancement.id)+'-' not in  utilisateur.instanceOrdonnancement):
                                 utilisateur.instanceOrdonnancement+=str(ordonnancement.id)+"-"
                                 ordonnancement.position=positionActuelleUser+1
-                                ordonnancement.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b> Projet d\'ordonnancement transféré à '+\
-                                ' <font color="#256FBC">'+utilisateur.getNoms()+'</font> par <font color="red">'+l_utilisateur.getNoms()+'</font>.<br/><br/>'
+                                ordonnancement.trace='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b> Projet d\'ordonnancement transféré à '+\
+                                ' <font color="#256FBC">'+utilisateur.getNoms()+'</font> par <font color="red">'+l_utilisateur.getNoms()+'</font>.<br/><br/>'+ ordonnancement.trace
                                 db.session.add(ordonnancement)
                                 db.session.add(utilisateur)
                                 #On retire l'instance à l'utilisateur actuel
@@ -45,7 +45,7 @@ class WorkflowOrdonnancement():
                     db.session.rollback()
 
 
-    def ReculerWorkFlow(self,l_utilisateur,ordonnancement):
+    def ReculerWorkFlow(self,l_utilisateur,ordonnancement,motif):
         if(l_utilisateur.fonction.code in self.niveaux):
             positionActuelleUser=self.niveaux.index(l_utilisateur.fonction.code)
             if positionActuelleUser>=0:
@@ -57,8 +57,11 @@ class WorkflowOrdonnancement():
                             if('-'+str(ordonnancement.id)+'-' not in  utilisateur.instanceOrdonnancement):
                                 utilisateur.instanceOrdonnancement+=str(ordonnancement.id)+"-"
                                 ordonnancement.position=positionActuelleUser-1
-                                ordonnancement.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b> Projet d\'ordonnancement transféré à '+\
-                                ' <font color="#256FBC">'+utilisateur.getNoms()+'</font> par <font color="red">'+l_utilisateur.getNoms()+'</font>.<br/><br/>'
+                               
+                                ordonnancement.trace='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b> Projet d\'ordonnancement transféré à '+\
+                                ' <font color="#256FBC">'+utilisateur.getNoms()+'</font> par <font color="red">'+l_utilisateur.getNoms()+'</font>.<br/><br/>'+ ordonnancement.trace
+                                ordonnancement.trace='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b> Projet d\'ordonnancement rejeté '+\
+                                ' par <font color="red">'+l_utilisateur.getNoms()+'</font> pour motif : <br/><font color="#256FBC">'+motif+'</font>.<br/><br/>' + ordonnancement.trace
                                 db.session.add(ordonnancement)
                                 db.session.add(utilisateur)
                                 #On retire l'instance à l'utilisateur actuel

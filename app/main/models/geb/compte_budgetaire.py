@@ -20,7 +20,7 @@ class CompteBudgetaire(Base):
  
 
     def EffacerAnciennePrevision(self,budget_id ):
-        previsions=db.session.query(PrevisionBudgetaire).filter_by(compteBudgetaire_id=self.id,budget_id=budget_id).all()
+        previsions=db.session.query(PrevisionBudgetaire).filter_by(compteBudgetaire_id=self.id,budget_id=budget_id,estAutrePrevision=1).all()
         #on invalide les prevision de la ligne s'il y en a
         if(previsions):
             for prevision in previsions:
@@ -30,7 +30,7 @@ class CompteBudgetaire(Base):
                 db.session.merge(prevision)
             db.session.commit()        
         #ON efface les previsions    
-        db.session.query(PrevisionBudgetaire).filter_by(compteBudgetaire_id=self.id,budget_id=budget_id).delete()
+        db.session.query(PrevisionBudgetaire).filter_by(compteBudgetaire_id=self.id,budget_id=budget_id,estAutrePrevision=1).delete()
         
         try:
             db.session.commit()

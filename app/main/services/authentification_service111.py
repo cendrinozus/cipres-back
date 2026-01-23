@@ -1,4 +1,5 @@
 from datetime import datetime
+import hashlib
 import os
 from ldap3 import Server, Connection, ALL, NTLM, ALL_ATTRIBUTES
 from app.main.models.generic.trace import Trace
@@ -14,8 +15,7 @@ class Auth:
     def login(data):
 
         try:
-            
-            
+
             # fetch the user data
             # on recupère l'utilisateur et on test si son mot de passe correspond
             
@@ -29,39 +29,19 @@ class Auth:
             user_dn = f"{LDAP_DOMAIN}\\{login}"  # Format DOMAIN\username
             server = Server(LDAP_SERVER, get_info=ALL)
             conn=None 
-
-
-            if user and user.check_password(data.get('motDePasse')):
-                    
-                return infosConnexion(data,user)        
-            else:
-                response_object = { 'success': False, 'message': 'login ou mot de passe erronés.' }
-                return response_object
-                
-
-            """ try:
-                
-                
+            
+            try:
                 conn = Connection(server, user=user_dn, password=pw, authentication=NTLM, auto_bind=True)
                 #conn.search(BASE_DN, f'(sAMAccountName={user})', attributes=ALL_ATTRIBUTES)
-               
                 if conn.bind():
                     return infosConnexion(data,user)
-                else:
-                    if user and user.check_password(data.get('motDePasse')):
-                    
-                        return infosConnexion(data,user)        
-                    else:
-                        response_object = { 'success': False, 'message': 'login ou mot de passe erronés.' }
-                        return response_object
-
+                
             except Exception as e:
                 print(e)
-                response_object = {
-                        'success': False,
-                        'message': 'login ou mot de passe erronés.'
-                    }
-                return response_object  """
+                return { 'success': False, 'message': 'login ou mot de passe erronés.' }
+            
+                
+                
 
         except Exception as e:
             print(e)

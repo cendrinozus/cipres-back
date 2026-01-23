@@ -1180,14 +1180,16 @@ def delete_budget(params):
                 
             db.session.execute(requete) """
             
-            requete = " DELETE FROM geb_ligne_budgetaire WHERE budget_id="+params.get("id")
-            db.session.execute(requete)
-            requete = "DELETE FROM geb_budget WHERE id="+params.get("id");  
-            db.session.execute(requete)
+            requetel = " DELETE FROM geb_ligne_budgetaire WHERE budget_id=:budget_id"
+            requete = "DELETE FROM geb_budget WHERE id=:id" 
+
+            db.session.execute(text(requetel), {"budget_id": int(params.get("id"))})
+            db.session.execute(text(requete),{"id": int(params.get("id"))})
             db.session.commit()
             response_object = {'success': True}
         except Exception as e:
             print(str(e))
+            db.session.rollback()
     else:
         response_object = {'success': False,'message':"Le bubget est déja validé ou cloturé"}
         
@@ -1280,7 +1282,7 @@ def save_new_depense(params):
         new_depense=set_instance_attribut(params,new_depense,True)
         new_depense.statut="PROJET"
         new_depense.dateEnregistrement=datetime.now().strftime('%d/%m/%Y %H:%M:%S')
-        new_depense.trace='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b><font color="red"> Dépense '+\
+        new_depense.trace='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b><font color="red"> Engagement '+\
         ' </font> enregistré par <font color="#256FBC">'+l_utilisateur.getNoms()+'</font>.<br/><br/>'
         
         save_changes(new_depense)
@@ -1302,7 +1304,7 @@ def save_Update_depense(params):
                 exclusion=['fournisseur_id','utilisateur_id','classe','lastUserId']           
                 la_Depense, les_modification=set_instance_attribut_updates(la_Depense,True,exclusion,params)   
                 la_Depense.trace+='<br/>- <b>Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b>'+\
-                    ', <font color="red"> Dépense </font></b> modifié par <font color="#256FBC">'+l_utilisateur.getNoms()+\
+                    ', <font color="red"> Engagement </font></b> modifié par <font color="#256FBC">'+l_utilisateur.getNoms()+\
                     '</font>.<br/><u>Modifications Effectuées</u> :<br/>'+les_modification+'<br/><br/>'    
                 save_changes(la_Depense)
             else:
@@ -1459,7 +1461,7 @@ def save_update_details_depense(params):
 #permet de soumettre une depense
 def soumettre_depense(params):
     canSoumettre=True
-    message="Vous ne pouvez pas soumettre cette dépense car il manque de crédit sur les lignes suivantes: <br/>"
+    message="Vous ne pouvez pas soumettre cette engagement car il manque de crédit sur les lignes suivantes: <br/>"
     depense=db.session.query(Depense).filter_by(id=params.get('id')).first()
     if(depense.canbeModified()):
         utilisateur=db.session.query(Utilisateur).filter_by(id=params.get("utilisateurId")).first()
@@ -1477,8 +1479,8 @@ def soumettre_depense(params):
             depense.groupe_id=groupeValidateur.id
             depense.intervenant_ids="-"
             depense.agentAdministratif_id=utilisateur.id
-            depense.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b><font color="red"> Engagement soumis '+\
-            ' </font> par <font color="#256FBC">'+utilisateur.getNoms()+'</font>.<br/><br/>'
+            depense.trace='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b><font color="red"> Engagement soumis '+\
+            ' </font> par <font color="#256FBC">'+utilisateur.getNoms()+'</font>.<br/><br/>'+depense.trace
             for engagement in depense.engagement_collection:
                 #ligne budgetaire
                 engagement.lignebudgetaire.cumulEngagement+=engagement.montant
@@ -1862,7 +1864,7 @@ def save_decision(params):
         instance.statut=params.form.get("statut")
         repertoire_fichier=instance.url.split("/")
         UPLOAD_FOLDER = Parametre(code="P25").get_valeur()+repertoire_fichier[0]+"/"
-        print(UPLOAD_FOLDER)
+      
         #recupération des information du front
         if 'fichiers[]' not in params.files: # on verifie si l'url contient des fichier et on les recupere
             return {"success":False}
@@ -1892,16 +1894,19 @@ def save_decision(params):
 #permet de soumettre une imputation
 def soumettre_imputation(params):
     imputation=db.session.query(Imputation).filter_by(id=params.get('id')).first()
-    if(imputation.canbeModified()):
+    if(imputation.canbeModified() and imputation.position==0):
         groupeValidateur=db.session.query(Groupe).filter_by(code=Parametre(code="P23").get_valeur()).first() 
         utilisateur=db.session.query(Utilisateur).filter_by(id=params.get("utilisateurId")).first()
-        imputation.statut="PROJET"
-        imputation.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b><font color="red"> Ordonnancement soumis '+\
-            ' </font> par <font color="#256FBC">'+utilisateur.getNoms()+'</font>.<br/><br/>'
-        imputation.groupe_id=groupeValidateur.id
-        imputation.intervenant_ids="-"
-        create_validation(groupeValidateur,imputation,"imputation",utilisateur)
-        save_changes(imputation)  
+        if(utilisateur in groupeValidateur.utilisateur_collection) :
+            imputation.statut="PROJET"
+            imputation.trace='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b><font color="red"> Ordonnancement soumis '+\
+                ' </font> par <font color="#256FBC">'+utilisateur.getNoms()+'</font>.<br/><br/>'+imputation.trace
+            imputation.groupe_id=groupeValidateur.id
+            imputation.intervenant_ids="-"
+            create_validation(groupeValidateur,imputation,"imputation",utilisateur)
+            save_changes(imputation) 
+        else:
+            return {"success":False,'message' : "Attention! Vous ne faite pas partie du workflow d'ordonnancement !"}  
     else:
         return {"success":False,'message' : 'CET ORDONNANCEMENT EST DEJA SOUMIS OU VALIDE !'}        
 
@@ -2295,6 +2300,7 @@ def faire_validation(params):
         #la_validation=set_instance_attribut(params,la_validation,False)#recuperation des informations du front
         la_validation.action=params.get("action_")
         la_validation.dateAction=datetime.now().strftime('%d/%m/%Y %H:%M:%S')
+       
         #ajout de l'id de l'intervenant a l'instance
         if('-'+params.get("idUtilisateur")+'-' not in l_instance.intervenant_ids):
             l_instance.intervenant_ids+=params.get("idUtilisateur")+"-"
@@ -2309,7 +2315,7 @@ def faire_validation(params):
             if(l_utilisateur.fonction and l_utilisateur.fonction.code==codeChefComptable):
                 l_instance.chefComptable_id=l_utilisateur.id
             if(la_validation.action=="REJETE"):
-                workflow.ReculerWorkFlow(l_utilisateur,l_instance)
+                workflow.ReculerWorkFlow(l_utilisateur,l_instance,params.get("motifStatut"))
             elif(la_validation.action=="VALIDE"):
                 workflow.AvancerWorkFlow(l_utilisateur,l_instance)
             
@@ -2336,7 +2342,7 @@ def faire_validation(params):
                     la_validation.action="VISE"
             #workflow
             if(la_validation.action=="REJETE"):
-                workflowEng.ReculerWorkFlow(l_utilisateur,l_instance)
+                workflowEng.ReculerWorkFlow(l_utilisateur,l_instance,params.get("motifStatut"))
             elif(la_validation.action in ["VALIDE","VISE"]):
                 workflowEng.AvancerWorkFlow(l_utilisateur,l_instance)
         # rejet ou validation final si c'est l'ordonnateur
@@ -2399,12 +2405,12 @@ def get_MesCollectifsBudgetairesAvalider(params):
     textCollectif="SELECT c.*,l.code FROM \
         geb_collectif_budgetaire c INNER JOIN geb_ligne_budgetaire l ON c.ligneBudgetaire_id=l.id LEFT JOIN generic_groupe g ON c.groupe_id=g.id\
         INNER JOIN generic_groupe_utilisateurs gu ON g.id=gu.Groupe_id \
-        INNER JOIN generic_utilisateur u ON gu.Utilisateur_id=u.id WHERE c.statut='SOUMIS' AND u.id="+params.get("idUtilisateur")
+        INNER JOIN generic_utilisateur u ON gu.Utilisateur_id=u.id WHERE c.statut='SOUMIS' AND u.id=:id"
     
     """ collectifs=db.session.query(CollectifBudgetaire).from_statement(text(textCollectif))
     collectifSchema=GenericSchema(CollectifBudgetaire).add_schema().Schema(many=True) """
 
-    results=[dict(ligne) for ligne in db.session.execute(textCollectif)]
+    results=[dict(ligne) for ligne in db.session.execute(text(textCollectif),{"id":params.get("idUtilisateur")})]
 
     #return jsonify({"success":True,"data":collectifSchema.dump(collectifs)})
 
@@ -2431,21 +2437,15 @@ def  getInstanceChezQui(params):
     return jsonify({"success":False})
 
 def get_MesDepensesAvalider(params):
-    """ textDepense="SELECT d.* FROM \
-        geb_depense d LEFT JOIN generic_groupe g ON d.groupe_id=g.id\
-        INNER JOIN generic_groupe_utilisateurs gu ON g.id=gu.Groupe_id \
-        INNER JOIN generic_utilisateur u ON gu.Utilisateur_id=u.id WHERE d.statut='SOUMIS' AND u.id="+params.get("idUtilisateur")
-    
-    depenses=db.session.query(Depense).from_statement(text(textDepense))
-    depenseSchema=GenericSchema(Depense).add_schema().Schema(many=True) """
+ 
     l_utilisateur=db.session.query(Utilisateur).filter_by(id=params.get("idUtilisateur")).first()
     idsEngagement=(l_utilisateur.instanceEngagement.replace("-",",")[1:])[:-1]
     if(idsEngagement==''):
         idsEngagement='0'
-    requette="SELECT * FROM geb_depense  WHERE id IN ("+idsEngagement+") and budget_id="+ params.get("budget_id")
+    requette="SELECT * FROM geb_depense  WHERE id IN ("+idsEngagement+") and budget_id=:budget_id"
     db.session.expire_all()
     db.session.remove()
-    results=[dict(ligne) for ligne in db.session.execute(requette)]
+    results=[dict(ligne) for ligne in db.session.execute(text(requette),{"budget_id":params.get("budget_id")})]
 
     return jsonify({"success":True,"data":results})
 
@@ -2459,10 +2459,10 @@ def get_MesImputationsAvalider(params):
     idsOrdonnancement=(l_utilisateur.instanceOrdonnancement.replace("-",",")[1:])[:-1]
     if(idsOrdonnancement==''):
         idsOrdonnancement='0'
-    requette="SELECT i.*,f.nom FROM geb_imputation i LEFT JOIN geb_fournisseur f ON i.fournisseur_id=f.id  WHERE i.id IN ("+idsOrdonnancement+") and budget_id="+ params.get("budget_id")+" ORDER BY id DESC"
+    requette="SELECT i.*,f.nom FROM geb_imputation i LEFT JOIN geb_fournisseur f ON i.fournisseur_id=f.id  WHERE i.id IN ("+idsOrdonnancement+") and budget_id=:budget_id ORDER BY id DESC"
     db.session.expire_all()
     db.session.remove()
-    results=[dict(ligne) for ligne in db.session.execute(requette)]
+    results=[dict(ligne) for ligne in db.session.execute(text(requette),{"budget_id":params.get("budget_id")})]
    
 
     return jsonify({"success":True,"data":results})
@@ -2479,6 +2479,22 @@ def integrer_signature(params):
             employe.signature=base64.b64encode(file.read())
             save_changes(employe)
             save_trace(params.form.get("utilisateurId"),f"INTEGRATION DE SIGNATURE DE {str(employe.getNoms())}","INTEGRATION SIGNATURE")
+            
+
+
+    return {"success":True}
+
+#permet d'importer la signature d'un utilisateur
+def integrer_visa(params):
+    employe=db.session.query(Utilisateur).filter_by(id=params.form.get("id")).first()
+    if 'fichiers[]' not in params.files: # on verifie si l'url contient des fichier et on les recupere
+        return {"success":False}
+    fichiers  = params.files.getlist('fichiers[]')
+    for file in fichiers: # pour chaque fichier on recupere le contenu
+        if file:
+            employe.visa=base64.b64encode(file.read())
+            save_changes(employe)
+            save_trace(params.form.get("utilisateurId"),f"INTEGRATION DU VISA DE {str(employe.getNoms())}","INTEGRATION SIGNATURE")
             
 
 

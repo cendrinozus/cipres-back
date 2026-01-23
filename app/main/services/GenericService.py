@@ -368,7 +368,7 @@ def reinitialiser_MDP_utilisateur(params): # on récupère l'utilisateur dont on
 
 
 
-def get_all(params): #ceci fait un getAll quelque soit la table ou la vue passée en parametre
+""" def get_all(params): #ceci fait un getAll quelque soit la table ou la vue passée en parametre
     if (params.get('vue')):
         latable=params.get('vue')
     else:
@@ -426,8 +426,194 @@ def get_all(params): #ceci fait un getAll quelque soit la table ou la vue passé
     results=[dict(ligne) for ligne in db.session.execute(requette)]
 
     return jsonify({"data":results,"total":db.session.execute(requetteTotal).first()[0]})
+ """
 
-def listerOr(params): # à la différence de getAll, listerOr permet de faire une recherche global dans les colonne d'une table
+def get_all(params):
+    # Validation de la table/vue
+    if params.get('vue'):
+        latable = params.get('vue')
+        # Validation du nom de table
+        if not re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', latable):
+            return jsonify({"error": "Nom de table invalide"}), 400
+    else:
+        latable = str_to_snake_case(params.get('classe', '')).replace('.', '')
+        if not latable or not re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', latable):
+            return jsonify({"error": "Nom de classe invalide"}), 400
+
+    # Construction sécurisée de la requête
+    conditions = []
+    query_params = {}
+    param_count = 0
+    
+    for p in params:
+        value = params.get(p).replace("navrcf","%").replace("/i%","%").replace("/","%") #navrcf est une codification dans l'url pour délimiter le % dans la requete LIKE
+        if p not in black_listed_params:
+            if value is None:
+                continue
+                
+            # Pour les champs ID - utilisation de paramètres nommés
+            if any(id_key in p.lower() for id_key in ['_id', 'id']):
+                if value.isdigit():  # Validation que c'est bien un nombre
+                    param_name = f"param_{param_count}"
+                    conditions.append(f"{p} = :{param_name}")
+                    query_params[param_name] = int(value)
+                    param_count += 1
+            else:
+                # Pour les LIKE - échappement des caractères spéciaux
+                param_name = f"param_{param_count}"
+                conditions.append(f"{p} LIKE :{param_name}")
+                query_params[param_name] = f"{value}%"
+                param_count += 1
+        
+        # Gestion des cas spécifiques avec validation
+        if p in ["entite_id", "budget_id", "typeDocument_id", "typeCourrierArrivee_id", 
+                "typeCourrierDepart_id", "sousTypeCourrierArrivee_id", "sousTypeCourrierDepart_id"]:
+
+            if value and value.isdigit():
+                param_name = f"param_{param_count}"
+                conditions.append(f"{p} = :{param_name}")
+                query_params[param_name] = int(value)
+                param_count += 1
+        
+        if p == "lesConcernes":
+            if value:
+                param_name = f"param_{param_count}"
+                conditions.append(f"{p} LIKE :{param_name}")
+                query_params[param_name] = f"{value}%"
+                param_count += 1
+        
+        if p == "leStatut":
+            if value:
+                param_name = f"param_{param_count}"
+                conditions.append(f"statut LIKE :{param_name}")
+                query_params[param_name] = f"{value}%"
+                param_count += 1
+        
+        if p == "sousTypeDocument_id":
+            if value and value.isdigit():
+                if params.get("parcoursEnProfondeur") == '1':
+                    sous_type_ids = getSousTypeDocumentIds(value)
+                    # Validation que ce sont bien des nombres
+                    id_list = [int(x.strip()) for x in sous_type_ids.split() if x.strip().isdigit()]
+                    if id_list:
+                        # CORRECTION : Utiliser FIND_IN_SET pour MySQL ou créer une condition OR
+                        if len(id_list) == 1:
+                            param_name = f"param_{param_count}"
+                            conditions.append(f"sousTypeDocument_id = :{param_name}")
+                            query_params[param_name] = id_list[0]
+                            param_count += 1
+                        else:
+                            # Solution avec multiples OR pour MySQL
+                            or_conditions = []
+                            for idx, id_val in enumerate(id_list):
+                                param_name = f"param_{param_count}"
+                                or_conditions.append(f"sousTypeDocument_id = :{param_name}")
+                                query_params[param_name] = id_val
+                                param_count += 1
+                            conditions.append(f"({' OR '.join(or_conditions)})")
+                else:
+                    param_name = f"param_{param_count}"
+                    conditions.append(f"{p} = :{param_name}")
+                    query_params[param_name] = int(value)
+                    param_count += 1
+        
+        if p == "ids":
+            if value:
+                # Validation que ce sont bien des nombres séparés par des virgules
+                try:
+                    id_list = [int(x.strip()) for x in value.split(',')]
+                    param_names = []
+                    for id_val in enumerate(id_list):
+                        param_name = f"param_{param_count}"
+                        param_names.append(f":{param_name}")
+                        query_params[param_name] = id_val
+                        param_count += 1
+                    conditions.append(f"id IN ({', '.join(param_names)})")
+                except ValueError:
+                    continue  # Ignorer si format invalide
+        
+        if p == "statuts":
+            if value:
+                # Validation des statuts
+                statut_list = [s.strip() for s in value.split(',')]
+                # Échappement basique pour éviter les injections
+                safe_statuts = []
+                for statut in statut_list:
+                    if re.match(r'^[a-zA-Z0-9_\- ]+$', statut):
+                        safe_statuts.append(statut)
+                
+                if safe_statuts:
+                    param_names = []
+                    for statut_val in safe_statuts:
+                        param_name = f"param_{param_count}"
+                        param_names.append(f":{param_name}")
+                        query_params[param_name] = statut_val
+                        param_count += 1
+                    conditions.append(f"statut IN ({', '.join(param_names)})")
+
+    # Construction finale de la requête
+    if conditions:
+        where_clause = " AND ".join(conditions)
+    else:
+        where_clause = "1 = 1"  # Condition toujours vraie si pas de filtres
+    
+    requette = f"SELECT * FROM {latable} WHERE {where_clause}"
+    requetteTotal = f"SELECT COUNT(*) as total FROM {latable} WHERE {where_clause}"
+
+
+    # Gestion de la pagination et tri
+    pagination_params = {}
+    if params.get("lastRecords") and params.get("start"):
+        if params.get("lastRecords").isdigit() and params.get("start").isdigit():
+            requette += " ORDER BY id DESC LIMIT :limit OFFSET :offset"
+            pagination_params['limit'] = int(params.get("lastRecords"))
+            pagination_params['offset'] = int(params.get("start"))
+    elif params.get("limit") and params.get("start"):
+        if params.get("limit").isdigit() and params.get("start").isdigit():
+            # Gestion du tri sécurisé
+            if params.get("sortField") and params.get("sortField")!="null":
+                sort_field = params.get("sortField")
+                # Validation du nom de champ pour le tri
+                if re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', sort_field):
+                    requette += f" ORDER BY {sort_field}"
+                    if params.get("sortOrder") == "0":
+                        requette += " DESC"
+                    else:
+                        requette += " ASC"
+            
+                
+              
+            requette += " LIMIT :limit OFFSET :offset"
+            pagination_params['limit'] = int(params.get("limit"))
+            pagination_params['offset'] = int(params.get("start"))
+    else:
+        # Limites par défaut sécurisées
+        requette += " LIMIT :limit OFFSET :offset"
+        pagination_params['limit'] = 10000000000
+        pagination_params['offset'] = 0
+
+    # Fusion des paramètres de requête et de pagination
+    all_params = {**query_params, **pagination_params}
+
+    # Exécution sécurisée
+    try:
+        db.session.expire_all()
+        db.session.remove()
+        
+        # Exécution avec paramètres nommés
+        results = [dict(ligne) for ligne in db.session.execute(text(requette), all_params)]
+        total_result = db.session.execute(text(requetteTotal), query_params).first()
+        total = total_result[0] if total_result else 0
+        
+        return jsonify({"data": results, "total": total})
+    
+    except Exception as e:
+        # Log l'erreur mais ne pas révéler de détails sensibles
+        print(f"Erreur base de données: {e}")
+        return jsonify({"error": "Erreur lors de l'exécution de la requête"}), 500
+    
+
+""" def listerOr(params): # à la différence de getAll, listerOr permet de faire une recherche global dans les colonne d'une table
     if (params.get('vue')):
         latable=params.get('vue')
     else:
@@ -500,7 +686,195 @@ def listerOr(params): # à la différence de getAll, listerOr permet de faire un
     results=[dict(ligne) for ligne in db.session.execute(requetteData)]
     
 
-    return jsonify({"data":results,"total":db.session.execute(requetteTotal).first()[0]})
+    return jsonify({"data":results,"total":db.session.execute(requetteTotal).first()[0]}) """
+
+def listerOr(params):
+    """
+    Version sécurisée de listerOr avec protection contre les injections SQL
+    """
+    # Validation de la table/vue
+    if params.get('vue'):
+        latable = params.get('vue')
+        if not re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', latable):
+            return jsonify({"error": "Nom de table invalide"}), 400
+    else:
+        latable = str_to_snake_case(params.get('classe', '')).replace('.', '')
+        if not latable or not re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', latable):
+            return jsonify({"error": "Nom de classe invalide"}), 400
+
+    # Construction sécurisée des conditions
+    conditions_or = []
+    conditions_and = []
+    query_params = {}
+    param_count = 0
+
+    for p in params:
+        value = params.get(p)
+        if p not in black_listed_params:
+            
+            if value is None:
+                continue
+
+            # Pour les champs ID
+            if any(id_key in p.lower() for id_key in ['_id', 'id']):
+                if str(value).isdigit():
+                    param_name = f"or_param_{param_count}"
+                    conditions_or.append(f"{p} = :{param_name}")
+                    query_params[param_name] = int(value)
+                    param_count += 1
+            else:
+                # Pour les champs texte avec LIKE
+                if p == 'motsCles':
+                    # Traitement spécial pour les mots-clés
+                    mots_cles = [mot.strip() for mot in value.split() if mot.strip()]
+                    if mots_cles:
+                        mot_conditions = []
+                        for idx, mot in enumerate(mots_cles):
+                            param_name = f"mot_cle_{param_count}_{idx}"
+                            mot_conditions.append(f"{p} LIKE :{param_name}")
+                            query_params[param_name] = f"%{mot}%"
+                        conditions_or.append("(" + " AND ".join(mot_conditions) + ")")
+                        param_count += 1
+                else:
+                    param_name = f"or_param_{param_count}"
+                    conditions_or.append(f"{p} LIKE :{param_name}")
+                    query_params[param_name] = f"%{value.replace(' ', '%')}%"
+                    param_count += 1
+
+        # Conditions AND spécifiques
+        if p == "leStatut":
+            if value:
+                param_name = f"and_param_{param_count}"
+                conditions_and.append(f"statut LIKE :{param_name}")
+                query_params[param_name] = f"%{value.replace(' ', '%')}%"
+                param_count += 1
+
+        if p in ["entite_id", "budget_id", "typeDocument_id", "typeCourrierArrivee_id", 
+                "typeCourrierDepart_id", "sousTypeCourrierArrivee_id", "sousTypeCourrierDepart_id"]:
+            if value and value != 'null' and str(value).isdigit():
+                param_name = f"and_param_{param_count}"
+                conditions_and.append(f"{p} = :{param_name}")
+                query_params[param_name] = int(value)
+                param_count += 1
+
+        if p == "lesConcernes":
+            if value:
+                param_name = f"and_param_{param_count}"
+                conditions_and.append(f"{p} LIKE :{param_name}")
+                query_params[param_name] = f"%{value}%"
+                param_count += 1
+
+        if p == "sousTypeDocument_id":
+            if value and str(value).isdigit():
+                if params.get("parcoursEnProfondeur") == '1':
+                    sous_type_ids = getSousTypeDocumentIds(value)
+                    # Validation des IDs
+                    id_list = [int(x.strip()) for x in sous_type_ids.split() if x.strip().isdigit()]
+                    if id_list:
+                        param_names = []
+                        for idx, id_val in enumerate(id_list):
+                            param_name = f"and_param_{param_count}_{idx}"
+                            param_names.append(f":{param_name}")
+                            query_params[param_name] = id_val
+                        conditions_and.append(f"sousTypeDocument_id IN ({', '.join(param_names)})")
+                        param_count += 1
+                else:
+                    param_name = f"and_param_{param_count}"
+                    conditions_and.append(f"{p} = :{param_name}")
+                    query_params[param_name] = int(value)
+                    param_count += 1
+
+        if p == "ids":
+            if value:
+                try:
+                    id_list = [int(x.strip()) for x in value.split(',') if x.strip().isdigit()]
+                    if id_list:
+                        param_names = []
+                        for idx, id_val in enumerate(id_list):
+                            param_name = f"or_param_{param_count}_{idx}"
+                            param_names.append(f":{param_name}")
+                            query_params[param_name] = id_val
+                        conditions_or.append(f"id IN ({', '.join(param_names)})")
+                        param_count += 1
+                except ValueError:
+                    continue
+
+    # Construction de la requête principale
+    requette = f"SELECT * FROM {latable}"
+    where_conditions = []
+
+    # Combinaison des conditions OR et AND
+    if conditions_or:
+        where_conditions.append("(" + " OR ".join(conditions_or) + ")")
+    
+    if conditions_and:
+        where_conditions.extend(conditions_and)
+
+    if where_conditions:
+        requette += " WHERE " + " AND ".join(where_conditions)
+
+    # Requête pour le total
+    requetteTotal = f"SELECT COUNT(*) as total FROM {latable}"
+    if where_conditions:
+        requetteTotal += " WHERE " + " AND ".join(where_conditions)
+
+    # Gestion de la pagination et tri
+    pagination_params = {}
+    requetteData = requette
+
+    if params.get("lastRecords"):
+        if params.get("lastRecords") == "0" and params.get("limit") and params.get("start"):
+            if params.get("limit").isdigit() and params.get("start").isdigit():
+                requetteData += " ORDER BY id DESC LIMIT :limit OFFSET :offset"
+                pagination_params['limit'] = int(params.get("limit"))
+                pagination_params['offset'] = int(params.get("start"))
+        elif params.get("lastRecords").isdigit() and params.get("start"):
+            if params.get("start").isdigit():
+                requetteData += " ORDER BY id DESC LIMIT :limit OFFSET :offset"
+                pagination_params['limit'] = int(params.get("lastRecords"))
+                pagination_params['offset'] = int(params.get("start"))
+
+    elif params.get("limit") and params.get("start"):
+        if params.get("limit").isdigit() and params.get("start").isdigit():
+            # Gestion du tri sécurisé
+            if params.get("sortField"):
+                sort_field = params.get("sortField")
+                if re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', sort_field):
+                    requetteData += f" ORDER BY {sort_field}"
+                    if params.get("sortOrder") == "0":
+                        requetteData += " DESC"
+                    else:
+                        requetteData += " ASC"
+            
+            requetteData += " LIMIT :limit OFFSET :offset"
+            pagination_params['limit'] = int(params.get("limit"))
+            pagination_params['offset'] = int(params.get("start"))
+    else:
+        # Valeurs par défaut sécurisées
+        requetteData += " LIMIT :limit OFFSET :offset"
+        pagination_params['limit'] = 10
+        pagination_params['offset'] = 0
+
+    # Fusion des paramètres
+    all_params = {**query_params, **pagination_params}
+
+    # Exécution sécurisée
+    try:
+        db.session.expire_all()
+        db.session.remove()
+        
+        # Exécution de la requête de données
+        results = [dict(ligne) for ligne in db.session.execute(text(requetteData), all_params)]
+        
+        # Exécution de la requête de total (sans paramètres de pagination)
+        total_result = db.session.execute(text(requetteTotal), query_params).first()
+        total = total_result[0] if total_result else 0
+        
+        return jsonify({"data": results, "total": total})
+    
+    except Exception as e:
+        print(f"Erreur base de données: {e}")
+        return jsonify({"error": "Erreur lors de l'exécution de la requête"}), 500
 
 def getMesSousTypeDocumentIds(idstd):
     resultat = ""

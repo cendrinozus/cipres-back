@@ -110,6 +110,10 @@ def statuerDepense():
 def integrerSignature():
     return GebService.integrer_signature(request)
 
+@routegeb.route('/integrerVisa',methods=['POST','GET'])
+def integrerVisa():
+    return GebService.integrer_visa(request)
+
 @routegeb.route('/integrerPieceComptable',methods=['POST','GET'])
 def integrerPieceComptable():
     return GebService.save_document_facture(request)

@@ -3,6 +3,7 @@
 # les CRUD concernant les courrier sont directements traités ici
 from datetime import datetime
 import io
+import re
 from xmlrpc.client import DateTime
 from app.main import  db
 from app.main.models.ged.conteneur import Conteneur
@@ -238,7 +239,12 @@ def generer_reference(params):
 
 
     try:
-        courrier=db.session.execute("CALL psGenerateReferenceDepart("+courrier_id+","+sousType_id+",'"+lareference +"')").first()
+        sql=text("CALL psGenerateReferenceDepart(:courrier_id,:sousType_id,:lareference )")
+        courrier=db.session.execute(sql,{
+        "courrier_id": courrier_id,
+        "sousType_id": sousType_id,
+        "lareference": lareference
+    }).first()
         db.session.commit()
         response_object = {'success': True, 'data':courrier_schema.dump(courrier)}
     except:
@@ -465,13 +471,9 @@ def setTransfererCourriers(params):
             le_courrier=None
             if(la_classe=="gec.CourrierArrivee"):
                 le_courrier=db.session.query(CourrierArrivee).filter_by(id=idCourrier).first()
-                if le_courrier:
-                    l_utilisateur.instanceCourrierArrivee=l_utilisateur.instanceCourrierArrivee.replace('-'+str(le_courrier.id)+'-', '-')
             else:
                 le_courrier=db.session.query(CourrierDepart).filter_by(id=idCourrier).first()
-                if le_courrier:
-                    l_utilisateur.instanceCourrierDepart=l_utilisateur.instanceCourrierDepart.replace('-'+str(le_courrier.id)+'-', '-')
-            
+                
             """ le_courrier.etat="TRANSFERE" """ 
             message += transfererA(le_courrier,idsMembres, l_utilisateur,la_classe) + '<br/>'
     
@@ -502,9 +504,7 @@ def transfererA(le_courrier,idsMembres, l_utilisateur,la_classe):
                     if('-'+str(le_courrier.id)+'-' not in membre.instanceCourrierDepart):
                         membre.instanceCourrierDepart+=str(le_courrier.id)+'-'
                 
-                """ destinataires += membre.getNoms()+'  <a href="#">'+\
-                '<font color="red">[ Annuler ]</font><font color="white">:'+str(membre.id)+':'+\
-                str(l_utilisateur.id)+':'+datetime.now().strftime('%d%m%Y%H%M%S')+'</font></a><br/> ' """
+
                 destinataires += ' > '+membre.getNoms()+'<font color="white">:'+str(membre.id)+':'+\
                 str(l_utilisateur.id)+':'+datetime.now().strftime('%d%m%Y%H%M%S')+'</font>  <br/> '
 
@@ -520,16 +520,21 @@ def transfererA(le_courrier,idsMembres, l_utilisateur,la_classe):
         le_courrier.trace 	+= '<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+' - </b> Transféré à :'+destinataires+\
         '<br/>Par <font color="#256FBC">'+l_utilisateur.getNoms()+'</font>.<br/><br/>'
         
+    if le_courrier:
+        if(la_classe=="gec.CourrierArrivee"):
+            l_utilisateur.instanceCourrierArrivee=l_utilisateur.instanceCourrierArrivee.replace('-'+str(le_courrier.id)+'-', '-')
+        else:
+            l_utilisateur.instanceCourrierDepart=l_utilisateur.instanceCourrierDepart.replace('-'+str(le_courrier.id)+'-', '-')
     save_changes(le_courrier)
     save_changes(l_utilisateur)
 
     return 'Courrier <b>N°'+str(le_courrier.id) + '</b> transféré avec succès.'
 #les conteneurs du bureau
 def  conteneursBureau(params):
-    requete = "select * from vue_gec_cconteneur where idBureau = " + params.get("idBureau") +\
-         " AND type like '%"+params.get("type")+"%' AND etat = 'COURANT' AND natureContenu = '"+params.get("natureContenu")+"'"
+    requete = "select * from vue_gec_cconteneur where idBureau =:idBureau " +\
+         " AND type like :type AND etat = 'COURANT' AND natureContenu = :nature"
     try:
-        results=[dict(ligne) for ligne in db.session.execute(requete)]
+        results=[dict(ligne) for ligne in db.session.execute(text(requete),{"idBureau":params.get("idBureau"),"type":"%" + params.get("type") + "%","nature": params.get("natureContenu")})]
     except Exception as e:
         return {"success":False}
 
@@ -537,10 +542,10 @@ def  conteneursBureau(params):
 
 #les conteneurs qui ne sont pas plein
 def  conteneursNomPlein(params):
-    requete = "select * from gec_casier where idBureau = " + params.get("idBureau") +\
+    requete = "select * from gec_casier where idBureau = :idBureau"\
          " and prochainePositionLibre <= capacite "
     try:
-        results=[dict(ligne) for ligne in db.session.execute(requete)]
+        results=[dict(ligne) for ligne in db.session.execute(text(requete),{"idBureau":params.get("idBureau")})]
     except Exception as e:
         return {"success":False}
 
@@ -705,18 +710,23 @@ def  recuperer_courriers(params):
     return  response_object   
 
 def  listerCourrierEnregistres(params):
-    """  requete = "SELECT *, SUBSTRING(trace,locate('enregistré par', trace, 1)+37,locate('</font>..<br/><br/>', trace, 1)-locate('enregistré par', trace, 1)-45)  as enregistrePar FROM gec_courrier_"+params.get("typeCourrier")+\
-         " WHERE (dateEnregistrement between '"+params.get("dateDebut")+ "' and '"+params.get("dateFin")+"') OR (dateEnregistrement between '"+params.get("dateFin")+"' and '"+params.get("dateDebut")+"')" """
+   
+    # Validation stricte du type de courrier
+    type_courrier = params.get("typeCourrier")
+    if not type_courrier or not re.match(r'^[a-zA-Z_]+$', type_courrier):
+        return jsonify({"success": False, "error": "Type de courrier invalide"}), 400
     
-    requete = "SELECT *, SUBSTRING(trace,locate('enregistré par', trace, 1)+37,locate('<br/>', trace, locate('enregistré par', trace))-locate('enregistré par', trace, 1)-45)  as enregistrePar FROM gec_courrier_"+params.get("typeCourrier")+\
-         " WHERE STR_TO_DATE(dateEnregistrement, '%d/%m/%Y') between STR_TO_DATE('"+params.get("dateDebut")+ "', '%d/%m/%Y') and STR_TO_DATE('"+params.get("dateFin")+"', '%d/%m/%Y') "
+    requete = f"SELECT *, SUBSTRING(trace,locate('enregistré par', trace, 1)+37,locate('<br/>', trace, locate('enregistré par', trace))-locate('enregistré par', trace, 1)-45)  as enregistrePar FROM gec_courrier_{type_courrier}"+\
+         " WHERE STR_TO_DATE(dateEnregistrement, '%d/%m/%Y') between STR_TO_DATE(:dateDebut, '%d/%m/%Y') and STR_TO_DATE(:dateFin, '%d/%m/%Y') "
     
     try:
-        results=[dict(ligne) for ligne in db.session.execute(requete)]
+
+        results=[dict(ligne) for ligne in db.session.execute(text(requete),{"dateDebut":params.get("dateDebut"),"dateFin":params.get("dateFin")})]
     except Exception as e:
         return {"success":False}
 
     return jsonify({"success":True,"data":results})
+
 
 
 def infosLotCourrier(params,ls):
@@ -1112,9 +1122,9 @@ def getCasiersArmoire(params): # retoune les casiers dont l'id de l'armoire est 
 
 def getContenu_cconteneur(params): # retoune les casiers dont l'id de l'armoire est passé en parametre
     
-    requette="SELECT CONCAT('A','_',id) as id,reference,dateCourrier,objet,expediteur,'' as destinataire, trace,codeDroitConsultation, url FROM gec_courrier_arrivee  WHERE conteneur_id is null AND cconteneur_id="+params.get("id")
-    requette+=" UNION SELECT CONCAT('D','_',id) as id,reference,dateCourrier,objet,'' as expediteur,destinataire, trace, codeDroitConsultation, url FROM gec_courrier_depart  WHERE conteneur_id is null AND cconteneur_id="+params.get("id")
-    data=db.session.execute(requette)
+    requette="SELECT CONCAT('A','_',id) as id,reference,dateCourrier,objet,expediteur,'' as destinataire, trace,codeDroitConsultation, url FROM gec_courrier_arrivee  WHERE conteneur_id is null AND cconteneur_id=:cconteneur_id"
+    requette+=" UNION SELECT CONCAT('D','_',id) as id,reference,dateCourrier,objet,'' as expediteur,destinataire, trace, codeDroitConsultation, url FROM gec_courrier_depart  WHERE conteneur_id is null AND cconteneur_id=:cconteneur_id"
+    data=db.session.execute(text(requette),{"cconteneur_id":params.get("id")})
     results=[dict(ligne) for ligne in data]
 
     return jsonify({"data":results,"total":len(results)})
@@ -1313,8 +1323,7 @@ def courrier_confidentiel(params):
         la_table="gec_courrier_depart"
     
     requette="SELECT * FROM "+la_table+"  WHERE ouvrablePar= upper(MD5(concat('"+l_utilisateur.civilite+"','"+l_utilisateur.nom+"','"+l_utilisateur.prenoms+"',reference)))  ORDER BY id DESC"
-    """ print("zzzzzzzzzzzzzzzzzzzzzzz")
-    print(requette) """
+
     requetteTotal = requette.replace("*","count(*) as total")
     db.session.expire_all()
     db.session.remove()

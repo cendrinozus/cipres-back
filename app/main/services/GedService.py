@@ -49,19 +49,19 @@ from app.main.models.gec.type_courrier_depart import TypeCourrierDepart
 
 def  lister_documents_sousType(params):
     if(params.get("start")):
-        requette= "select * from ged_document where sousTypeDocument_id in (select  id from ged_sous_type_document where sousTypeDocument_id = "+params.get("sousTypeDocumentId")+\
-        ") LIMIT "+params.get("limit")+" OFFSET "+params.get("start")
+        requette= "select * from ged_document where sousTypeDocument_id in (select  id from ged_sous_type_document where sousTypeDocument_id =:sousTypeDocumentId " \
+        ") LIMIT :limit OFFSET "+params.get("start")
     else:
-        requette= "select * from ged_document where sousTypeDocument_id in (select  id from ged_sous_type_document where sousTypeDocument_id = "+params.get("sousTypeDocumentId")+\
-        ") LIMIT "+params.get("limit")+" OFFSET 0"
-    requeteTotal = "select count(*) as total from ged_document where sousTypeDocument_id in (select  id from ged_sous_type_document where sousTypeDocument_id = "+params.get("sousTypeDocumentId")+")"
+        requette= "select * from ged_document where sousTypeDocument_id in (select  id from ged_sous_type_document where sousTypeDocument_id =:sousTypeDocumentId " \
+        ") LIMIT :limit OFFSET 0"
+    requeteTotal = "select count(*) as total from ged_document where sousTypeDocument_id in (select  id from ged_sous_type_document where sousTypeDocument_id =:sousTypeDocumentId )"
     try:
-        results=[dict(ligne) for ligne in db.session.execute(requette)]
+        results=[dict(ligne) for ligne in db.session.execute(text(requette),{"sousTypeDocumentId":params.get("sousTypeDocumentId"),"limit":params.get("limit")})]
     except Exception as e:
         return {"success":False}
 
     
-    return jsonify({"data":results,"total":db.session.execute(requeteTotal).first()[0]})
+    return jsonify({"data":results,"total":db.session.execute(text(requeteTotal),{"sousTypeDocumentId":params.get("sousTypeDocumentId")}).first()[0]})
 
 def getInfosConteneur(params):
     conteneur_id =params.get('id') #recuparation de l'id du conteneur de l'url
