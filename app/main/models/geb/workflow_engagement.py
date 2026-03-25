@@ -49,6 +49,11 @@ class WorkflowEngagement():
                 except Exception as e:
                     db.session.rollback()
 
+    def PositionsUtilisateur(self,l_utilisateur):
+        
+        return [i for i, v in enumerate(self.niveaux) if v == l_utilisateur.fonction.code]
+            
+
 
     def ReculerWorkFlow(self,l_utilisateur,engagement,motif):
         if(l_utilisateur.fonction.code in self.niveaux):

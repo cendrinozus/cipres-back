@@ -32,8 +32,8 @@ class Depense(Base):
         if(self.statut!="REJETE"):
             self.statut="REJETE"
             #self.se_id=None
-            self.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b><font color="red"> Projet de dépense rejeté '+\
-            ' </font> par <font color="#256FBC">'+utilisateur.getNoms()+'</font>.<br/><br/>'
+            self.trace='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b><font color="red"> Projet d\'engagement rejeté '+\
+            ' </font> par <font color="#256FBC">'+utilisateur.getNoms()+'</font>.<br/><br/>'+ self.trace
             
             for engagement in self.engagement_collection:
                 #ligne budgetaire
@@ -55,8 +55,8 @@ class Depense(Base):
             self.se_id=None
             self.csap_id=None
             self.agentAdministratif_id=None
-            self.trace+='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b><font color="red"> Engagement annulé '+\
-            ' </font> par <font color="#256FBC">'+utilisateur.getNoms()+'</font> pour motif :<br/>'+observations+' .<br/><br/>'
+            self.trace='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b><font color="red"> Engagement annulé '+\
+            ' </font> par <font color="#256FBC">'+utilisateur.getNoms()+'</font> pour motif :<br/>'+observations+' .<br/><br/>' + self.trace
                        
             #engagements
             if(self.statut in ["VALIDE","SOUMIS"]):#si la dépense est déja validée OU soumise 
@@ -118,8 +118,8 @@ class Depense(Base):
         if(self.statut!="VALIDE"):
             #self.se_id=utilisateur.id
             laDate=datetime.now()
-            self.trace+='<b>- Le '+laDate.strftime('%d/%m/%Y %H:%M:%S')+'</b><font color="red"> Projet d\' Engagement validé '+\
-            ' </font> par <font color="#256FBC">'+utilisateur.getNoms()+'</font>.<br/><br/>'
+            self.trace='<b>- Le '+laDate.strftime('%d/%m/%Y %H:%M:%S')+'</b><font color="red"> Projet d\' Engagement validé '+\
+            ' </font> par <font color="#256FBC">'+utilisateur.getNoms()+'</font>.<br/><br/>'+ self.trace
             
             #activites ligne budgetaire (lignePlanStrategique= activite) et programme ligne budgetaire
             for detailsDepense in self.detailsdepense_collection:

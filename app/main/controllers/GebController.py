@@ -134,6 +134,10 @@ def ajouterFacture():
 def supprimerFacture():
     return GebService.delete_facture(request.form)
 
+@routegeb.route('/supprimerDetailsEngagement',methods=['POST','GET'])
+def supprimerDetailsEngagement():
+    return GebService.delete_details_depense(request.form)
+
 @routegeb.route('/modifierFacture',methods=['POST','GET'])
 def modifierFacture():
     return GebService.save_update_facture(request.form)
@@ -193,6 +197,10 @@ def rattacherCourrierFacture():
 @routegeb.route('/televerserPiecesComptables',methods=['POST','GET'])
 def televerserPiecesComptables():
     return GebService.ajout_pieceComptable(request)
+
+@routegeb.route('/associerCourrierPiecesComptables',methods=['POST','GET'])
+def associerCourrierPiecesComptables():
+    return GebService.associer_courrier_pieceComptable(request.form)
 
 @routegeb.route('/reporterLignesBudgetaires',methods=['POST','GET'])
 def reporterLignesBudgetaires():
@@ -263,3 +271,9 @@ def annulerInterim():
 @routegeb.route('/appliquerTotalPrevision',methods=['POST','GET'])
 def appliquerTotalPrevision():
     return GebService.appliquer_totalPrevision(request.form) 
+
+
+
+@routegeb.route('/listerCourrierOfOrdonnancement')
+def listerCourrierOfOrdonnancement():
+    return GebService.lister_courrierOfOrdonnancement(request.args)

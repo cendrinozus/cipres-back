@@ -17,7 +17,9 @@ class WorkflowOrdonnancement():
         return "[ WorkflowOrdonnancement ] '{}'".format(self.nom)
     
     
-    
+    def PositionsUtilisateur(self,l_utilisateur):
+        
+        return [i for i, v in enumerate(self.niveaux) if v == l_utilisateur.fonction.code]
 
 
     def AvancerWorkFlow(self,l_utilisateur,ordonnancement):

@@ -300,7 +300,7 @@ def importer_balance (params):
                         #Balance resultat
                         lecode="122039"
                         if(etatFinancier.resultat<0):
-                            lecode="139100"
+                            lecode="139000"
                         balanceResultat=set_infos_balance(lecode,etatFinancier.resultat,etatFinancier.id)
                         #balance report à nouveau
                         lecode="121100"
@@ -345,7 +345,12 @@ def set_infos_balance(lecode,lecredit,l_etatFinancier_id):
         compte=db.session.query(Compte).filter_by(code=balance.code).first()
         if(compte):
             balance.compte_id=compte.id
-            balance.typeRubrique=compte.sousrubrique.rubrique.typeRubrique
+            if compte.sousrubrique:
+                balance.typeRubrique=compte.sousrubrique.rubrique.typeRubrique
+            else:
+                print("eeeeeeeeeeeeeeeeeeeeeeeee")
+                print(f"Compte compte {compte.code} n'a pas de rubrique ou sous rubrique")
+
             
     return balance
 

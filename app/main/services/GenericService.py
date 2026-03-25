@@ -1230,7 +1230,7 @@ def get_id_utilisateur(params):
 
 #retourne les droits actuelles des utilisteurs dans un fichier excel
 def retrieveDrois_profils_user():
-    droits=db.session.query(Droit).all()
+    droits=db.session.query(Droit).order_by(Droit.module).all()
     SOURCE_FOLDER=Parametre(code="P19").get_valeur()
     nomsProfils=""
     nomsGroupes=[]
@@ -1238,9 +1238,11 @@ def retrieveDrois_profils_user():
     nomsUsers=[]
     lesUsers=""
     libelle=[]
+    application=[]
     description=[]
     for dr in droits:
         libelle.append(dr.libelle)
+        application.append(dr.module)
         description.append(dr.description)
         profils=dr.profil_collection
         lesGroupes=""
@@ -1253,11 +1255,12 @@ def retrieveDrois_profils_user():
                 lesGroupes+=group.nom+","
                 users=group.utilisateur_collection
                 for user in users:
-                    lesUsers+=user.nom+" "+user.prenoms+","
+                    if(user.nom+" "+user.prenoms+"," not in lesUsers):
+                        lesUsers+=user.nom+" "+user.prenoms+","
         nomsUsers.append(lesUsers)
         nomsGroupes.append(lesGroupes)
     # dataframe with Name and Age columns
-    df = pd.DataFrame({'LIBELLE': libelle, 'DESCRIPTIONS': description,'GROUPES':nomsGroupes,'UTILISATEURS':nomsUsers})
+    df = pd.DataFrame({'APPLICATION':application,'LIBELLE': libelle, 'DESCRIPTIONS': description,'GROUPES':nomsGroupes,'UTILISATEURS':nomsUsers})
     df.to_excel(SOURCE_FOLDER+"output.xlsx")        
 
 

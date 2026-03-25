@@ -67,6 +67,18 @@ from app.main.models.generic.interim import Interim
 
 
 
+def lister_courrierOfOrdonnancement(params):
+   
+    courriers=db.session.query(CourrierArrivee).from_statement(text("SELECT a.* \
+    FROM gec_courrier_arrivee a inner join geb_facture f on f.courrierArrivee_id=a.id \
+    INNER JOIN geb_imputation i on f.imputation_id=i.id where i.id=:idImp" )).params(idImp=params.get("imputation_id")).all()
+
+    CourrierSchema=GenericSchema(CourrierArrivee).add_schema().Schema(many=True)
+    
+    return jsonify({"success":True,"data":CourrierSchema.dump(courriers)})
+    
+    
+
 
 
 def ajouter_interim(params):
@@ -1336,11 +1348,15 @@ def save_new_details_depense(params):
     creditLigne=0
     la_Depense =db.session.query(Depense).filter_by(id=params.get("Depense_id")).first()
     la_LigneBudgetaire =db.session.query(LigneBudgetaire).filter_by(id=params.get("LigneBudgetaire_id")).first()
-    if(la_Depense and la_LigneBudgetaire):
+    l_utilistateur=  db.session.query(Utilisateur).filter_by(id=params.get('utilisateur_id')).first()
+    WfEngagement=WorkflowEngagement()
+    
+    if(la_Depense and la_LigneBudgetaire and l_utilistateur):
         #on vérifie s'il n'ya pas de collectif non validé sur la ligne
         if(not la_LigneBudgetaire.cheick_collectif_non_valide()):
             #si la depense est en prevision ou rejetee on peut encore la modifier
-            if(la_Depense.statut in ["PROJET","REJETE","ANNULE"]):
+            if(la_Depense.statut in ["PROJET","REJETE","ANNULE"] or \
+            (la_Depense.statut=="SOUMIS" and la_Depense.position in WfEngagement.PositionsUtilisateur(l_utilistateur))):
                 new_Detailsdepense=set_instance_attribut(params,new_Detailsdepense,True)
                 new_Detailsdepense.dateEnregistrement=datetime.now().strftime('%d/%m/%Y %H:%M:%S')
                 new_Detailsdepense.montant=float(new_Detailsdepense.quantite)*float(new_Detailsdepense.prixUnitaire)
@@ -1353,28 +1369,33 @@ def save_new_details_depense(params):
                     engagement.montant+=new_Detailsdepense.montant
                     engagement.creditRestant=la_LigneBudgetaire.montantDefinitif-(engagement.cumulEngagement+engagement.montant)
                     creditLigne=engagement.creditRestant
+                    if(creditLigne<0):
+                        return {"success":False,'message' : messageDisponibilite+"DOTATION : "+str(la_LigneBudgetaire.montantDefinitif)+\
+                            " FCFA, CUMULS APRES ENGAGEMENT : "+str(la_LigneBudgetaire.montantDefinitif-creditLigne) +" FCFA"} 
+                    save_changes(engagement)
                 else:
                     New_engagement.Depense_id=la_Depense.id
                     New_engagement.LigneBudgetaire_id=la_LigneBudgetaire.id 
                     New_engagement.dateEnregistrement=datetime.now().strftime('%d/%m/%Y %H:%M:%S')   
                     New_engagement.cumulEngagement=la_LigneBudgetaire.cumulEngagement
                     New_engagement.montant=new_Detailsdepense.montant
-                    New_engagement.cumulEngagement+New_engagement.montant
                     New_engagement.creditRestant=la_LigneBudgetaire.montantDefinitif-(New_engagement.cumulEngagement+New_engagement.montant)
                     creditLigne=New_engagement.creditRestant
+                    if(creditLigne<0):
+                        return {"success":False,'message' : messageDisponibilite+"DOTATION : "+str(la_LigneBudgetaire.montantDefinitif)+\
+                            " FCFA, CUMULS APRES ENGAGEMENT : "+str(la_LigneBudgetaire.montantDefinitif-creditLigne) +" FCFA"} 
+                    save_changes(New_engagement)
                         
-                if(creditLigne<0):
-                    return {"success":False,'message' : messageDisponibilite+"DOTATION : "+str(la_LigneBudgetaire.montantDefinitif)+\
-                        " FCFA, CUMULS APRES ENGAGEMENT : "+str(la_LigneBudgetaire.montantDefinitif-creditLigne) +" FCFA"} 
+                
                 save_changes(new_Detailsdepense)
                 #mise à jour montant de la depense par le montant details
                 la_Depense.CalculMontant()
-                """ la_Depense.montantEnLettre=num2words(la_Depense.montant,lang="fr").capitalize() """
+                
                 save_changes(la_Depense)
-                if(engagement):
+                """ if(engagement):
                     save_changes(engagement)
                 else:
-                    save_changes(New_engagement)
+                    save_changes(New_engagement) """
             else:
                 return {"success":False,'message' : 'CET ENGAGEMENT EST DEJA VALIDE OU SOUMIS ! SES INFORMATIONS NE PEUVENT PLUS ETRE MODIFIEES !'}
         else:
@@ -1382,23 +1403,52 @@ def save_new_details_depense(params):
 
     return {"success":True}
 
+#permet d'enregistre un details de depense
+def delete_details_depense(params):
+    detailsDepense =db.session.query(DetailsDepense).filter_by(id=params.get('ids')).first()
+    
+    if(detailsDepense): # en cas de mise à jour
+        OLDdetailsDepense= copy.deepcopy (detailsDepense)  
+        #si la depense est en prevision ou rejetee on peut encore la supprimer
+        if(detailsDepense.depense.statut in ["PROJET","REJETE","ANNULE"]):
+            engagement =db.session.query(Engagement).filter_by(Depense_id=detailsDepense.Depense_id,LigneBudgetaire_id=detailsDepense.LigneBudgetaire_id).first()
+            laDepense= detailsDepense.depense
+            ligne_id=detailsDepense.LigneBudgetaire_id
+            db.session.query(DetailsDepense).filter_by(id=params.get('ids')).delete()           
+            
+            
+            if(engagement):  
+                engagement.montant=DetailsDepense().SumParDepenseLigneBudget(laDepense.id,ligne_id)
+                #engagement.cumulEngagement=engagement.lignebudgetaire.cumulEngagement
+                engagement.creditRestant+=OLDdetailsDepense.montant
+                
+            laDepense.CalculMontant()
+        
+            try:
+                db.session.commit()
+            except Exception :
+                db.session.rollback()
+                              
+        else:
+            return {"success":False,'message' : 'CETTE ENGAGEMENT EST DEJA VALIDE OU SOUMIS ! SES INFORMATIONS NE PEUVENT PLUS ETRE SUPPRIMEES !'}
+
+    return {"success":True}
+
 
 def save_update_details_depense(params):
     messageDisponibilite="LA LIGNE NE POURRAS PAS SUPPORTER CETTE DEPENSE ! <br/> "
     variationMontantDetail=0
-    detailsDepense =db.session.query(DetailsDepense).filter_by(id=params.get('id')).first()   
-    if(detailsDepense): # en cas de mise à jour
+    WfEngagement=WorkflowEngagement()
+    detailsDepense =db.session.query(DetailsDepense).filter_by(id=params.get('id')).first() 
+    l_utilistateur=  db.session.query(Utilisateur).filter_by(id=params.get('utilisateur_id')).first()
+ 
+    if(detailsDepense and l_utilistateur): # en cas de mise à jour
         #si la depense est en prevision ou rejetee on peut encore la modifier
-        if(detailsDepense.depense.statut in ["PROJET","REJETE","ANNULE"]):           
+        if(detailsDepense.depense.statut in ["PROJET","REJETE","ANNULE"]) or \
+        (detailsDepense.depense.statut=="SOUMIS" and detailsDepense.depense.position in WfEngagement.PositionsUtilisateur(l_utilistateur)):           
             OLDdetailsDepense= copy.deepcopy (detailsDepense)
             detailsDepense=set_instance_attribut(params,detailsDepense,False)
             detailsDepense.montant=float(detailsDepense.quantite)*float(detailsDepense.prixUnitaire)
-
-            """ if(estVariation_montant(OLDdetailsDepense,detailsDepense)):               
-                variationMontantDetail=float(detailsDepense.montant)-OLDdetailsDepense.montant
-                #mise à jour montant de la depense par la variable de la modification du montant details
-                detailsDepense.depense.montant+=variationMontantDetail
-                detailsDepense.depense.montantEnLettre=num2words(detailsDepense.depense.montant,lang="fr").capitalize() """
                 
             New_engagement=Engagement()
             engagement =db.session.query(Engagement).filter_by(Depense_id=detailsDepense.Depense_id,LigneBudgetaire_id=detailsDepense.LigneBudgetaire_id).first()
@@ -1417,12 +1467,14 @@ def save_update_details_depense(params):
                     if(OLDengagement):
                         OLDengagement.cumulEngagement=OLDengagement.lignebudgetaire.cumulEngagement
                         OLDengagement.montant-=variationMontantDetail
-                        OLDengagement.creditRestant=OLDengagement.lignebudgetaire.montantDefinitif-(OLDengagement.cumulEngagement+OLDengagement.montant)                   
+                        OLDengagement.creditRestant=OLDengagement.lignebudgetaire.montantDefinitif-(OLDengagement.cumulEngagement+OLDengagement.montant) 
+                                       
 
                     if(engagement):
                         engagement.cumulEngagement=engagement.lignebudgetaire.cumulEngagement
-                        engagement.montant+=detailsDepense.montant
+                        engagement.montant=DetailsDepense().SumParDepenseLigneBudget(detailsDepense.Depense_id,detailsDepense.LigneBudgetaire_id)
                         engagement.creditRestant=engagement.lignebudgetaire.montantDefinitif-(engagement.cumulEngagement+engagement.montant)	
+                       
                     else:
                         
                         New_engagement.Depense_id=detailsDepense.Depense_id
@@ -1440,19 +1492,21 @@ def save_update_details_depense(params):
 
             else:
                 if(engagement):
+                    engagement.montant=DetailsDepense().SumParDepenseLigneBudget(detailsDepense.Depense_id,detailsDepense.LigneBudgetaire_id)
                     engagement.cumulEngagement=engagement.lignebudgetaire.cumulEngagement
-                    engagement.montant+=variationMontantDetail
                     engagement.creditRestant=engagement.lignebudgetaire.montantDefinitif-(engagement.cumulEngagement+engagement.montant)        
+                    
 
             if(engagement and engagement.creditRestant<0):
                 return {"success":False,'message' : messageDisponibilite+"DOTATION : "+str(engagement.lignebudgetaire.montantDefinitif)+\
                         " FCFA, CUMULS APRES ENGAGEMENT : "+str(engagement.cumulEngagement+engagement.montant)+" FCFA"}   
+            save_changes(engagement)
             save_changes(detailsDepense) 
             detailsDepense.depense.CalculMontant()
             save_changes(detailsDepense)
                               
         else:
-            return {"success":False,'message' : 'CETTE ENGAGEMENT EST DEJA VALIDE OU SOUMIS ! SES INFORMATIONS NE PEUVENT PLUS ETRE MODIFIEES !'}
+            return {"success":False,'message' : 'CET ENGAGEMENT EST DEJA VALIDE OU SOUMIS ! SES INFORMATIONS NE PEUVENT PLUS ETRE MODIFIEES !'}
 
     
     return {"success":True}
@@ -1482,6 +1536,8 @@ def soumettre_depense(params):
             depense.trace='<b>- Le '+datetime.now().strftime('%d/%m/%Y %H:%M:%S')+'</b><font color="red"> Engagement soumis '+\
             ' </font> par <font color="#256FBC">'+utilisateur.getNoms()+'</font>.<br/><br/>'+depense.trace
             for engagement in depense.engagement_collection:
+                #recalcul des montant de l'engagment
+                engagement.montant=DetailsDepense().SumParDepenseLigneBudget(engagement.Depense_id,engagement.LigneBudgetaire_id)
                 #ligne budgetaire
                 engagement.lignebudgetaire.cumulEngagement+=engagement.montant
                 engagement.lignebudgetaire.creditRestant=engagement.lignebudgetaire.montantDefinitif-engagement.lignebudgetaire.cumulEngagement
@@ -1602,46 +1658,55 @@ def save_new_facture(params):
     new_facture=Facture()
     #imputation == ordonnancement
     l_imputation =db.session.query(Imputation).filter_by(id=params.get("imputation_id")).first()
+    l_utilistateur=  db.session.query(Utilisateur).filter_by(id=params.get('utilisateurId')).first()
+    wfOrdonnancement=WorkflowOrdonnancement()
     #si l'imputation est en prevision ou rejetee on peut encore la modifier
-    if(l_imputation and l_imputation.statut in ["PROJET","REJETE",'COMPTA','ANNULE']):
-        new_facture=set_instance_attribut(params,new_facture,True)
-        if(not new_facture.Existe()):
-            if(not new_facture.PossedeOrdonnancementEncours()):
-                if(not new_facture.EstTotalementOrdonnance()):
-                    new_facture.url=""
-                    db.session.add(new_facture)
-                    db.session.commit()
-                    #calcul du taux de l'imputation
-                    taux=new_facture.montant/new_facture.depense.montant
-                    #application du taux aux engagement de la depense en lien avec la facture
-                    for engagement in new_facture.depense.engagement_collection:
-                        engagement.cumulImputation+=engagement.montant*taux
-                    #mise à jour montant de l'imputation par le montant facture
-                    montant=0
-                    for facture in l_imputation.facture_collection:
-                        montant+=facture.montant
-                    
-                    l_imputation.montant=montant
-                    l_imputation.montantEnLettre=num2words(l_imputation.montant,lang="fr").capitalize()+" FCFA"
-                    save_changes(l_imputation)
+    if(l_imputation and l_utilistateur):
+        if (l_imputation.statut in ["PROJET","REJETE",'COMPTA','ANNULE'] or \
+            (l_imputation.statut=="SOUMIS" and l_imputation.position in wfOrdonnancement.PositionsUtilisateur(l_utilistateur))):
+            new_facture=set_instance_attribut(params,new_facture,True)
+            if(not new_facture.Existe()):
+                if(not new_facture.PossedeOrdonnancementEncours()):
+                    if(not new_facture.EstTotalementOrdonnance()):
+                        new_facture.url=""
+                        db.session.add(new_facture)
+                        db.session.commit()
+                        #calcul du taux de l'imputation
+                        taux=new_facture.montant/new_facture.depense.montant
+                        #application du taux aux engagement de la depense en lien avec la facture
+                        for engagement in new_facture.depense.engagement_collection:
+                            engagement.cumulImputation+=engagement.montant*taux
+                        #mise à jour montant de l'imputation par le montant facture
+                        montant=0
+                        for facture in l_imputation.facture_collection:
+                            montant+=facture.montant
+                        
+                        l_imputation.montant=montant
+                        l_imputation.montantEnLettre=num2words(l_imputation.montant,lang="fr").capitalize()+" FCFA"
+                        save_changes(l_imputation)
+                    else:
+                        return {"success":False,'message' : "ATTENTION L'ENGAGEMENT DE CETTE FACTURE EST DEJA SOLDE  !"}   
                 else:
-                    return {"success":False,'message' : "ATTENTION L'ENGAGEMENT DE CETTE FACTURE EST DEJA SOLDE  !"}   
+                    return {"success":False,'message' : "ATTENTION IL EXISTE DEJA UNE FACTURE DE CET ENGAGEMENT EN COURS D'ORDONNANCEMENT  !"}
             else:
-                return {"success":False,'message' : "ATTENTION IL EXISTE DEJA UNE FACTURE DE CET ENGAGEMENT EN COURS D'ORDONNANCEMENT  !"}
+                return {"success":False,'message' : 'ATTENTION CETTE FACTURE EXISTE DEJA POUR CET ORDONNANCEMENT !'}
         else:
-            return {"success":False,'message' : 'ATTENTION CETTE FACTURE EXISTE DEJA POUR CET ORDONNANCEMENT !'}
+            return {"success":False,'message' : 'CET ORDONNANCEMENT EST DEJA VALIDE OU SOUMIS ! SES INFORMATIONS NE PEUVENT PLUS ETRE MODIFIEES !'}
     else:
-        return {"success":False,'message' : 'CET ORDONNANCEMENT EST DEJA VALIDE OU SOUMIS ! SES INFORMATIONS NE PEUVENT PLUS ETRE MODIFIEES !'}
+        return {"success":False,'message' : 'Attention ! Une erreur est survenue !'}    
     
     return {"success":True}
 
 def save_update_facture(params):
 
     variationMontant=0
-    la_facture =db.session.query(Facture).filter_by(id=params.get('id')).first()   
-    if(la_facture): # en cas de mise à jour
+    wfOrdonnancement=WorkflowOrdonnancement()
+    la_facture =db.session.query(Facture).filter_by(id=params.get('id')).first()
+    l_utilistateur=  db.session.query(Utilisateur).filter_by(id=params.get('utilisateur_id')).first()    
+    if(la_facture and l_utilistateur): # en cas de mise à jour
         #si l'imputation est en prevision ou rejetee on peut encore la modifier
-        if(la_facture.imputation.statut in ["PROJET","REJETE",'COMPTA','ANNULE']):   
+        if(la_facture.imputation.statut in ["PROJET","REJETE",'COMPTA','ANNULE']) or \
+            (la_facture.imputation.statut=="SOUMIS" and la_facture.imputation.position in wfOrdonnancement.PositionsUtilisateur(l_utilistateur)) :   
             if(not la_facture.PossedeOrdonnancementEncours()):
                 if(not la_facture.EstTotalementOrdonnance()):        
                     OLD_facture= copy.deepcopy (la_facture)
@@ -1802,9 +1867,27 @@ def ajout_pieceComptable(params):
                 file.save(destination_fichier) #copie du fichier vers la destination
                 cpt+=1
             except Exception as ex:
+                print(f"##################   Erreur base de données: {ex}")
                 save_trace(params.form,f"Erreur de copie de la pièce jointe <b>{file.filename}</b>", "COPIE PIECEJOINTE")
 
     return {"success":True,"totalFichiers":str(len(les_fichiers)),"totalImportes":str(cpt)}
+
+#associer courrier à une pièce jointe 
+def associer_courrier_pieceComptable(params): 
+    """ print("zzzzzzzzzzzzzzzzzzzzzzz")
+    print(params) """
+
+    laPiece=PiecesJointe(dateAjout=datetime.now().strftime('%d/%m/%Y %H:%M:%S'),url='')
+
+    try:
+        db.session.add(set_instance_attribut(params,laPiece,True))
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        return {'success': False}
+
+    
+    return {"success":True}
 
 #permet d'enregistrer un document de facture
 def save_document_facture(params):
@@ -2188,10 +2271,11 @@ def create_validation(groupeValidateur,instance,typeInstance,l_utilisateur):
         workflowEngagement=Parametre(code="P33").get_valeur().split("-")
         ordonnateur=db.session.query(Groupe).filter_by(code=Parametre(code="P22").get_valeur()).first()
         if workflowEngagement:
-            #création des validations,  si l'utilisateur est ordonnateur et la depense ne possède pas de bon de commande, on ne crée pas de validation pour lui
+            #création des validations,  si l'utilisateur n'est ordonnateur et la depense ne possède pas de bon de commande, on ne crée pas de validation pour lui
             for utilisateur in groupeValidateur.utilisateur_collection:
                 if(not (utilisateur in ordonnateur.utilisateur_collection and instance.possedeBonDeCommande==0 )):
                     validation=Validation()
+                    #on vérifie si la validation pour cet utilisateur existe
                     if(l_utilisateur in groupeValidateur.utilisateur_collection and l_utilisateur.id==utilisateur.id):
                         validation.dateAction=datetime.now().strftime('%d/%m/%Y %H:%M:%S')
                         validation.action="VISE"
