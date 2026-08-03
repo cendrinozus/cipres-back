@@ -135,6 +135,11 @@ def getPlanDeClassement():
 def getLePlanDeClassement():
     return GedService.get_le_plan_classementReact(request.args)
 
+@routeged.route('/getPlanDeClassementExcel')
+def getPlanDeClassementExcel():
+    return GedService.generate_plan_classement_excel(request.args)
+
+
 @routeged.route('/reconditionnerDocuments',methods=['POST','GET'])
 def reconditionnerDocuments():
     return GedService.reconditionner_documents(request.form)

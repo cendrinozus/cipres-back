@@ -947,6 +947,153 @@ def getLeSousSousTypeDocuments(sstd,data,elementSous):
     return elementSous  
  
 
+def _collect_sous_type_for_excel(std, level, rows):
+    rows.append({"level": level, "code": std.code, "nom": std.nom})
+    for child in std.soustypedocument_collection:
+        _collect_sous_type_for_excel(child, level + 1, rows)
+
+
+def generate_plan_classement_excel(params):
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment
+
+    FONT = "Times New Roman"
+
+    rows = []
+    typeDocuments = db.session.query(TypeDocument).all()
+    for typeDoc in typeDocuments:
+        if typeDoc.id == 1:
+            continue
+        rows.append({"level": 0, "code": typeDoc.code, "nom": typeDoc.nom})
+        for std in typeDoc.soustypedocument_collection:
+            if not std.sousTypeDocument_id:
+                _collect_sous_type_for_excel(std, 1, rows)
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Plan de Classement"
+
+    fill_serie = PatternFill(patternType="solid", fgColor="FFA8D08D")
+    fill_serie_nom = PatternFill(patternType="solid", fgColor="FFD9E2F3")
+    fill_sous_serie = PatternFill(patternType="solid", fgColor="FF70AD47")
+    fill_sous_sous = PatternFill(patternType="solid", fgColor="FFE2EFDA")
+    fill_dossier_code = PatternFill(patternType="solid", fgColor="FFFFFF00")
+    fill_dossier_nom = PatternFill(patternType="solid", fgColor="FF70AD47")
+    fill_header_a = PatternFill(patternType="solid", fgColor="FF7F6000")
+    fill_header_b = PatternFill(patternType="solid", fgColor="FFBF9000")
+    fill_header_c = PatternFill(patternType="solid", fgColor="FFFFD965")
+    fill_header_d = PatternFill(patternType="solid", fgColor="FFFFE598")
+
+    f_title = Font(name=FONT, size=18, bold=True)
+    f_header = Font(name=FONT, size=18, bold=True)
+    f_serie_code = Font(name=FONT, size=18, bold=True)
+    f_serie_nom = Font(name=FONT, size=24, bold=True)
+    f_sous_code = Font(name=FONT, size=18, bold=True)
+    f_sous_nom = Font(name=FONT, size=14)
+    f_ss_code = Font(name=FONT, size=14, bold=True)
+    f_ss_nom = Font(name=FONT, size=14)
+    f_dos_code = Font(name=FONT, size=14, bold=True)
+    f_dos_nom = Font(name=FONT, size=14)
+
+    a_center = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    a_left = Alignment(horizontal="left", vertical="center", wrap_text=True)
+    a_right = Alignment(horizontal="right", vertical="center", wrap_text=True)
+
+    ws.column_dimensions["A"].width = 12
+    ws.column_dimensions["B"].width = 31
+    ws.column_dimensions["C"].width = 66
+    ws.column_dimensions["D"].width = 56
+
+    ws.merge_cells("A2:D2")
+    c = ws.cell(row=2, column=1, value=" DETAIL DU PLAN DE CLASSEMENT DES ARCHIVES")
+    c.font = f_title
+    c.alignment = a_center
+    ws.row_dimensions[2].height = 30
+
+    for col, text, fill in [
+        (1, "SÉRIES", fill_header_a),
+        (2, "SOUS SÉRIES", fill_header_b),
+        (3, "SOUS SOUS SÉRIES", fill_header_c),
+        (4, "DOSSIERS/BOÎTES/CLASSEURS", fill_header_d),
+    ]:
+        c = ws.cell(row=4, column=col, value=text)
+        c.font = f_header
+        c.fill = fill
+        c.alignment = a_center
+    ws.row_dimensions[4].height = 30
+
+    current_row = 5
+    for row_data in rows:
+        level = row_data["level"]
+        code = row_data["code"]
+        nom = row_data["nom"]
+
+        if level == 0:
+            c = ws.cell(row=current_row, column=1, value=code)
+            c.font = f_serie_code
+            c.fill = fill_serie
+            c.alignment = a_center
+            ws.merge_cells(start_row=current_row, start_column=2, end_row=current_row, end_column=4)
+            c = ws.cell(row=current_row, column=2, value=nom)
+            c.font = f_serie_nom
+            c.fill = fill_serie_nom
+            c.alignment = a_left
+            for col in range(3, 5):
+                ws.cell(row=current_row, column=col).fill = fill_serie_nom
+            ws.row_dimensions[current_row].height = 45
+
+        elif level == 1:
+            c = ws.cell(row=current_row, column=1, value=code)
+            c.font = f_sous_code
+            c.fill = fill_serie
+            c.alignment = a_right
+            c = ws.cell(row=current_row, column=2, value=nom)
+            c.font = f_sous_nom
+            c.fill = fill_sous_serie
+            c.alignment = a_left
+            for col in range(3, 5):
+                ws.cell(row=current_row, column=col).fill = fill_sous_serie
+            ws.row_dimensions[current_row].height = 30
+
+        elif level == 2:
+            ws.cell(row=current_row, column=1).fill = fill_serie
+            c = ws.cell(row=current_row, column=2, value=code)
+            c.font = f_ss_code
+            c.fill = fill_sous_sous
+            c.alignment = a_right
+            c = ws.cell(row=current_row, column=3, value=nom)
+            c.font = f_ss_nom
+            c.fill = fill_sous_sous
+            c.alignment = a_left
+            ws.row_dimensions[current_row].height = 25
+
+        else:
+            ws.cell(row=current_row, column=1).fill = fill_serie
+            c = ws.cell(row=current_row, column=3, value=code)
+            c.font = f_dos_code
+            c.fill = fill_dossier_code
+            c.alignment = a_right
+            c = ws.cell(row=current_row, column=4, value=nom)
+            c.font = f_dos_nom
+            c.fill = fill_dossier_nom
+            c.alignment = a_left
+            ws.row_dimensions[current_row].height = 25
+
+        current_row += 1
+
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    return send_file(
+        output,
+        as_attachment=True,
+        download_name="Plan_Classement.xlsx",
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+
+
+
 
 #fonctions pour extjs
 def get_plan_classement(params):

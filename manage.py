@@ -1,6 +1,9 @@
 import os
+import logging
 import unittest
 from flask_cors import CORS
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -49,10 +52,11 @@ define_mail_infos(app)# recupération des infos SMPT depuis la base de donnée
 Base.prepare(db.engine,reflect=True)
 
 # Tâche planifiée
-scheduler = BackgroundScheduler()
-scheduler.add_job(func=lambda:verifier_et_cloturer_interim(app), trigger="cron", hour=0, minute=5)
-#scheduler.add_job(func=lambda:verifier_et_cloturer_interim(app), trigger="interval",  seconds=50)
+scheduler = BackgroundScheduler(timezone="UTC")
+scheduler.add_job(func=lambda: verifier_et_cloturer_interim(app), trigger="cron", hour=0, minute=5)
+#scheduler.add_job(func=lambda: verifier_et_cloturer_interim(app), trigger="interval", seconds=50)
 scheduler.start()
+logging.info(f"[scheduler] Démarré. Prochain déclenchement: {scheduler.get_jobs()[0].next_run_time}")
 
 
 

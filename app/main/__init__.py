@@ -1,3 +1,4 @@
+import logging
 from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
 from flask_bcrypt import Bcrypt
@@ -75,87 +76,88 @@ def define_mail_infos(app): #ajoute des parametre SMPT aux variables de configur
 
 
 def verifier_et_cloturer_interim(app):
-    with app.app_context():
-        now = datetime.now().date()
-        #interims = db.session.query(Interim).filter(Interim.fin <= now, Interim.cloture == 0 ).all()
-        #interims = db.session.query(Interim).filter( Interim.fin < now,Interim.cloture == 0 ).all()
-        interims= db.session.query(Interim).from_statement(text("SELECT * FROM generic_interim WHERE fin<=:dateFin and cloture=0")).params(dateFin=now).all()
-        #recuperer l'id de la SE
-        user_se= db.session.query(Utilisateur).filter_by(appellation="SE").first()
-        
-        if user_se:
-            for interim in interims:
-                #remettre les instanceOrdonnancement et instanceEngagement à la SE et les retirer de l'interimaire
-                lesid_engagements=copy.deepcopy (interim.utilisateur.instanceEngagement.split("-"))
-                for idEngagment in  lesid_engagements:
-                    if(idEngagment!="" and '-'+str(idEngagment)+'-' not in  user_se.instanceEngagement):
-                        user_se.instanceEngagement+=str(idEngagment)+"-"
-                    
-                    interim.utilisateur.instanceEngagement=interim.utilisateur.instanceEngagement.replace('-'+str(idEngagment)+'-','-')
-                    #remettre l'id de la SE dans les validations en lien avec les engagements en instance
-                    validationEng=db.session.query(Validation).filter_by(depense_id=idEngagment,utilisateur_id=interim.personneInterim).first()
-                    if validationEng:
-                        validationEng.utilisateur_id=user_se.id
-                        db.session.add(validationEng)
-                lesid_ordon=copy.deepcopy (interim.utilisateur.instanceOrdonnancement.split("-"))
-                for idOrdon in  lesid_ordon:
-                    if(idOrdon!="" and '-'+str(idOrdon)+'-' not in  user_se.instanceOrdonnancement):
-                        user_se.instanceOrdonnancement+=str(idOrdon)+"-"
-                    
-                    interim.utilisateur.instanceOrdonnancement=interim.utilisateur.instanceOrdonnancement.replace('-'+str(idOrdon)+'-','-')
-                    #remettre l'id de la SE dans les validations en lien avec les  ordonnancements en instance
-                    validationOrd=db.session.query(Validation).filter_by(imputation_id=idOrdon,utilisateur_id=interim.personneInterim ).first()
-                    if validationOrd:
-                        validationOrd.utilisateur_id=user_se.id
-                        db.session.add(validationOrd)
-                    
-                #RETIRER l'interimaire au groupe ORDONNATEUR et y mettre la SE
-                groupOrdonnateur=db.session.query(Groupe).filter_by(code="ORD").first()
-                if groupOrdonnateur:
-                    if interim.utilisateur in groupOrdonnateur.utilisateur_collection:
-                        groupOrdonnateur.utilisateur_collection.remove(interim.utilisateur)
-                    if user_se not in groupOrdonnateur.utilisateur_collection:
-                        groupOrdonnateur.utilisateur_collection.append(user_se)
-                    db.session.add(groupOrdonnateur)
-                #retirer l'interimaire de groupe ORDONNANCEMENT==IMPUTATION et y remettre SE
-                groupOrd=db.session.query(Groupe).filter_by(code="VIMP").first()
-                if groupOrd:
-                    if interim.utilisateur in groupOrd.utilisateur_collection:
-                        groupOrd.utilisateur_collection.remove(interim.utilisateur)
-                    if user_se not in groupOrd.utilisateur_collection:
-                        groupOrd.utilisateur_collection.append(user_se)
+    logging.info("[interim] Démarrage de la clôture automatique des intérims")
+    try:
+        with app.app_context():
+            now = datetime.now().date()
+            #interims = db.session.query(Interim).filter(Interim.fin <= now, Interim.cloture == 0 ).all()
+            #interims = db.session.query(Interim).filter( Interim.fin < now,Interim.cloture == 0 ).all()
+            interims= db.session.query(Interim).from_statement(text("SELECT * FROM generic_interim WHERE fin<=:dateFin and cloture=0")).params(dateFin=now).all()
+            #recuperer l'id de la SE
+            user_se= db.session.query(Utilisateur).filter_by(appellation="SE").first()
 
-                #Retirer l'interimaire au groupe ENGAGEMENT DEPENSE et y remettre la SE
-                groupDep=db.session.query(Groupe).filter_by(code="VDEP").first()
-                if groupDep:
-                    if interim.utilisateur in groupDep.utilisateur_collection:
-                        groupDep.utilisateur_collection.remove(interim.utilisateur)
-                    if user_se not in groupDep.utilisateur_collection:
-                        groupDep.utilisateur_collection.append(user_se)
-                    db.session.add(groupDep)
-                #retirer l'interimaire du groupe SE
-                groupSE=db.session.query(Groupe).filter_by(code="SE").first()
-                if groupSE:
-                    if interim.utilisateur in groupSE.utilisateur_collection:
-                        groupSE.utilisateur_collection.remove(interim.utilisateur)
-                
-                #retirer la fonction SE à l'interimaire
-                fonctionInterim=db.session.query(Fonction).filter_by(code=interim.codeFonction).first()
-                if fonctionInterim:
-                    interim.utilisateur.fonction= fonctionInterim
+            if user_se:
+                for interim in interims:
+                    #remettre les instanceOrdonnancement et instanceEngagement à la SE et les retirer de l'interimaire
+                    lesid_engagements=copy.deepcopy (interim.utilisateur.instanceEngagement.split("-"))
+                    for idEngagment in  lesid_engagements:
+                        if(idEngagment!="" and '-'+str(idEngagment)+'-' not in  user_se.instanceEngagement):
+                            user_se.instanceEngagement+=str(idEngagment)+"-"
 
-                interim.cloture = 1
-                db.session.add(user_se)
-                db.session.add(interim)
-                db.session.add(groupOrd)
-                db.session.add(groupSE)
-                print(f"✅ Intérim terminé pour l'utilisateur {interim.utilisateur.getNoms()} à {now}")
+                        interim.utilisateur.instanceEngagement=interim.utilisateur.instanceEngagement.replace('-'+str(idEngagment)+'-','-')
+                        #remettre l'id de la SE dans les validations en lien avec les engagements en instance
+                        validationEng=db.session.query(Validation).filter_by(depense_id=idEngagment,utilisateur_id=interim.personneInterim).first()
+                        if validationEng:
+                            validationEng.utilisateur_id=user_se.id
+                            db.session.add(validationEng)
+                    lesid_ordon=copy.deepcopy (interim.utilisateur.instanceOrdonnancement.split("-"))
+                    for idOrdon in  lesid_ordon:
+                        if(idOrdon!="" and '-'+str(idOrdon)+'-' not in  user_se.instanceOrdonnancement):
+                            user_se.instanceOrdonnancement+=str(idOrdon)+"-"
 
-            try:
+                        interim.utilisateur.instanceOrdonnancement=interim.utilisateur.instanceOrdonnancement.replace('-'+str(idOrdon)+'-','-')
+                        #remettre l'id de la SE dans les validations en lien avec les  ordonnancements en instance
+                        validationOrd=db.session.query(Validation).filter_by(imputation_id=idOrdon,utilisateur_id=interim.personneInterim ).first()
+                        if validationOrd:
+                            validationOrd.utilisateur_id=user_se.id
+                            db.session.add(validationOrd)
+
+                    #RETIRER l'interimaire au groupe ORDONNATEUR et y mettre la SE
+                    groupOrdonnateur=db.session.query(Groupe).filter_by(code="ORD").first()
+                    if groupOrdonnateur:
+                        if interim.utilisateur in groupOrdonnateur.utilisateur_collection:
+                            groupOrdonnateur.utilisateur_collection.remove(interim.utilisateur)
+                        if user_se not in groupOrdonnateur.utilisateur_collection:
+                            groupOrdonnateur.utilisateur_collection.append(user_se)
+                        db.session.add(groupOrdonnateur)
+                    #retirer l'interimaire de groupe ORDONNANCEMENT==IMPUTATION et y remettre SE
+                    groupOrd=db.session.query(Groupe).filter_by(code="VIMP").first()
+                    if groupOrd:
+                        if interim.utilisateur in groupOrd.utilisateur_collection:
+                            groupOrd.utilisateur_collection.remove(interim.utilisateur)
+                        if user_se not in groupOrd.utilisateur_collection:
+                            groupOrd.utilisateur_collection.append(user_se)
+
+                    #Retirer l'interimaire au groupe ENGAGEMENT DEPENSE et y remettre la SE
+                    groupDep=db.session.query(Groupe).filter_by(code="VDEP").first()
+                    if groupDep:
+                        if interim.utilisateur in groupDep.utilisateur_collection:
+                            groupDep.utilisateur_collection.remove(interim.utilisateur)
+                        if user_se not in groupDep.utilisateur_collection:
+                            groupDep.utilisateur_collection.append(user_se)
+                        db.session.add(groupDep)
+                    #retirer l'interimaire du groupe SE
+                    groupSE=db.session.query(Groupe).filter_by(code="SE").first()
+                    if groupSE:
+                        if interim.utilisateur in groupSE.utilisateur_collection:
+                            groupSE.utilisateur_collection.remove(interim.utilisateur)
+
+                    #retirer la fonction SE à l'interimaire
+                    fonctionInterim=db.session.query(Fonction).filter_by(code=interim.codeFonction).first()
+                    if fonctionInterim:
+                        interim.utilisateur.fonction= fonctionInterim
+
+                    interim.cloture = 1
+                    db.session.add(user_se)
+                    db.session.add(interim)
+                    db.session.add(groupOrd)
+                    db.session.add(groupSE)
+                    print(f"✅ Intérim terminé pour l'utilisateur {interim.utilisateur.getNoms()} à {now}")
+
                 db.session.commit()
-            except Exception as e:
-                db.session.rollback()
-                print("🕒 Aucune clôture à faire.")
+                logging.info(f"[interim] Clôture terminée pour {now}")
+    except Exception as e:
+        logging.error(f"[interim] Erreur lors de la clôture: {e}", exc_info=True)
 
     
 
